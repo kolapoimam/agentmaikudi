@@ -1,0 +1,31 @@
+{
+  "name": "mai-kudi",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Mai Kudi, a merchant support agent that settles refunds within your rules.",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "tsc --noEmit",
+    "test:flow": "bash scripts/flow-test.sh"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.20.0",
+    "@bachs/sdk": "^2.0.0",
+    "@supabase/supabase-js": "^2.120.0",
+    "next": "^16.5.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "resend": "^6.44.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "typescript": "^5.9.3"
+  }
+}
