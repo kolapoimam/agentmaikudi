@@ -5,7 +5,7 @@ import { db } from "@/lib/db";
 import { sendEmail } from "@/lib/email";
 import { caseUrl } from "@/lib/events";
 import { body, fail, json, text, safe } from "@/lib/http";
-import { codeMatches, OTP_MAX_ATTEMPTS } from "@/lib/otp";
+import { cancelUrl, codeMatches, OTP_MAX_ATTEMPTS } from "@/lib/otp";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
@@ -22,6 +22,7 @@ export const POST = safe(async function handler(req: Request) {
 
   if (c.status !== "verifying") {
     if (c.status === "expired") return fail("This code has expired. Start a new refund request.", 410);
+    if (c.status === "cancelled") return fail("This request was cancelled. Start a new one if you need to.", 410);
     return json({ id: c.id, ok: true });
   }
   if (c.otp_expires_at && new Date(c.otp_expires_at).getTime() < Date.now()) {
@@ -55,7 +56,8 @@ export const POST = safe(async function handler(req: Request) {
       amount: payment?.amount ?? 0,
       paymentRef: c.payment_ref,
       caseRef: c.ref,
-      caseUrl: caseUrl(c.id)
+      caseUrl: caseUrl(c.id),
+      cancelUrl: cancelUrl(c.id)
     });
     await store.addStep(c.id, "email", mail.ok ? "Emailed the customer" : "Email did not send", mail.ok ? "Request received" : mail.error ?? null);
     await runCase(c.id);

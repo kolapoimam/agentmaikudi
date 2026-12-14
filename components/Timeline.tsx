@@ -56,7 +56,7 @@ export function Timeline({ steps, working, compact }: { steps: StepView[]; worki
   );
 }
 
-export const FINAL = ["refunded", "rejected", "refund_failed", "error", "expired"];
+export const FINAL = ["refunded", "rejected", "refund_failed", "error", "expired", "cancelled"];
 
 export function statusPill(status: string): { cls: string; label: string } {
   switch (status) {
@@ -64,6 +64,8 @@ export function statusPill(status: string): { cls: string; label: string } {
       return { cls: "wait", label: "Waiting for code" };
     case "expired":
       return { cls: "no", label: "Code expired" };
+    case "cancelled":
+      return { cls: "wait", label: "Cancelled" };
     case "received":
     case "working":
       return { cls: "wait", label: "Reviewing" };

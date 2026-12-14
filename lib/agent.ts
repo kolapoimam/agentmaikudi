@@ -6,6 +6,7 @@ import { db, type Payment, type RefundCase } from "./db";
 import { sendEmail } from "./email";
 import { caseUrl } from "./events";
 import { naira } from "./format";
+import { cancelUrl } from "./otp";
 import { payments, PaymentsError, type ChargeState } from "./payments";
 import { checkRules, RULES_SUMMARY, type RuleCheck } from "./rules";
 
@@ -159,6 +160,11 @@ async function approve(ctx: Ctx, explanation: string): Promise<Record<string, un
   if (!check.eligible || !ctx.payment || !ctx.payment.charge_id) {
     return { ok: false, error: "Refused. Not every rule passes, so the refund cannot be issued. Use reject_request." };
   }
+  const latest = await store.getCase(ctx.c.id);
+  if (latest?.status === "cancelled") {
+    ctx.finished = true;
+    return { ok: false, error: "The customer cancelled this request. Stop here." };
+  }
   const p = ctx.payment;
   const chargeId = p.charge_id!;
   await store.addStep(ctx.c.id, "decide", "Approved within the rules", explanation);
@@ -207,6 +213,7 @@ async function approve(ctx: Ctx, explanation: string): Promise<Record<string, un
     paymentRef: p.ref,
     caseRef: ctx.c.ref,
     caseUrl: caseUrl(ctx.c.id),
+    cancelUrl: cancelUrl(ctx.c.id),
     explanation
   });
   await store.addStep(ctx.c.id, "email", mail.ok ? "Emailed the customer" : "Email did not send", mail.ok ? "Refund approved" : mail.error ?? null);
@@ -262,7 +269,78 @@ async function runWithoutModel(ctx: Ctx): Promise<void> {
   else await reject(ctx, text);
 }
 
+async function execTool(ctx: Ctx, name: string, input: Record<string, string>): Promise<Record<string, unknown>> {
+  try {
+    if (name === "find_payment") return await toolFind(ctx);
+    if (name === "check_refund_rules") return await toolCheck(ctx);
+    if (name === "approve_and_refund") return await approve(ctx, clean(input.explanation ?? ""));
+    if (name === "reject_request") return await reject(ctx, clean(input.explanation ?? ""));
+    return { error: "Unknown tool" };
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : "Tool failed" };
+  }
+}
+
+function firstMessage(ctx: Ctx): string {
+  return `New refund request.
+Case reference: ${ctx.c.ref}
+Payment reference: ${ctx.c.payment_ref}
+Requester email: ${ctx.c.email}
+<customer_reason>${ctx.c.reason.slice(0, 500)}</customer_reason>`;
+}
+
+type OpenAIMessage = Record<string, unknown> & { role: string };
+
+/** Gemini through its OpenAI compatible endpoint. Same tools, same rules. */
+async function runWithGemini(ctx: Ctx): Promise<void> {
+  const store = db();
+  const tools = TOOLS.map((t) => ({
+    type: "function",
+    function: { name: t.name, description: t.description, parameters: t.input_schema }
+  }));
+  const messages: OpenAIMessage[] = [
+    { role: "system", content: SYSTEM },
+    { role: "user", content: firstMessage(ctx) }
+  ];
+
+  for (let turn = 0; turn < 8 && !ctx.finished; turn++) {
+    const res = await fetch(`${process.env.GEMINI_BASE_URL ?? "https://generativelanguage.googleapis.com/v1beta/openai"}/chat/completions`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${config.geminiKey()}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ model: config.geminiModel(), messages, tools, tool_choice: "auto", reasoning_effort: "low" }),
+      signal: AbortSignal.timeout(30_000)
+    });
+    const text = await res.text();
+    if (!res.ok) throw new Error(`Gemini ${res.status}: ${text.slice(0, 300)}`);
+    const data = JSON.parse(text) as {
+      choices: { message: OpenAIMessage & { content?: string | null; tool_calls?: { id: string; function: { name: string; arguments: string } }[] } }[];
+    };
+    const msg = data.choices?.[0]?.message;
+    if (!msg) break;
+
+    const said = typeof msg.content === "string" ? msg.content.trim() : "";
+    if (said) await store.addStep(ctx.c.id, "explain", clean(said, 220), null);
+
+    const calls = msg.tool_calls ?? [];
+    if (calls.length === 0) break;
+    messages.push(msg);
+
+    for (const call of calls) {
+      let input: Record<string, string> = {};
+      try {
+        input = JSON.parse(call.function.arguments || "{}");
+      } catch {
+        /* keep empty */
+      }
+      const out = await execTool(ctx, call.function.name, input);
+      messages.push({ role: "tool", tool_call_id: call.id, content: JSON.stringify(out) });
+      if (ctx.finished) break;
+    }
+  }
+}
+
 async function runWithModel(ctx: Ctx): Promise<void> {
+  if (config.geminiKey() && !config.anthropicKey()) return runWithGemini(ctx);
   const client = config.useGateway()
     ? new Anthropic({
         apiKey: config.gatewayKey() ?? (await getVercelOidcToken()),
@@ -275,11 +353,7 @@ async function runWithModel(ctx: Ctx): Promise<void> {
   const messages: Anthropic.Messages.MessageParam[] = [
     {
       role: "user",
-      content: `New refund request.
-Case reference: ${ctx.c.ref}
-Payment reference: ${ctx.c.payment_ref}
-Requester email: ${ctx.c.email}
-<customer_reason>${ctx.c.reason.slice(0, 500)}</customer_reason>`
+      content: firstMessage(ctx)
     }
   ];
 
@@ -305,17 +379,7 @@ Requester email: ${ctx.c.email}
 
     const results: Anthropic.Messages.ToolResultBlockParam[] = [];
     for (const u of uses) {
-      const input = (u.input ?? {}) as Record<string, string>;
-      let out: Record<string, unknown>;
-      try {
-        if (u.name === "find_payment") out = await toolFind(ctx);
-        else if (u.name === "check_refund_rules") out = await toolCheck(ctx);
-        else if (u.name === "approve_and_refund") out = await approve(ctx, clean(input.explanation ?? ""));
-        else if (u.name === "reject_request") out = await reject(ctx, clean(input.explanation ?? ""));
-        else out = { error: "Unknown tool" };
-      } catch (e) {
-        out = { error: e instanceof Error ? e.message : "Tool failed" };
-      }
+      const out = await execTool(ctx, u.name, (u.input ?? {}) as Record<string, string>);
       results.push({ type: "tool_result", tool_use_id: u.id, content: JSON.stringify(out) });
       if (ctx.finished) break;
     }

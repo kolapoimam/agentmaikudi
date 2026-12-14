@@ -57,6 +57,12 @@ export default function CasePage({ params }: { params: Promise<{ id: string }> }
           </p>
         </div>
       )}
+      {c.status === "cancelled" && (
+        <div className="decision no">
+          <h2>Cancelled by the customer</h2>
+          <p>The customer said they didn’t ask for this refund, so nothing was refunded.</p>
+        </div>
+      )}
       {c.status === "expired" && (
         <div className="decision no">
           <h2>Request closed</h2>

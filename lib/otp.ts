@@ -19,3 +19,17 @@ export function codeMatches(caseId: string, code: string, hash: string | null | 
   const b = Buffer.from(hash);
   return a.length === b.length && timingSafeEqual(a, b);
 }
+
+export function cancelToken(caseId: string): string {
+  return createHmac("sha256", config.sessionSecret()).update(`cancel:${caseId}`).digest("hex").slice(0, 32);
+}
+
+export function cancelTokenMatches(caseId: string, token: string): boolean {
+  const a = Buffer.from(cancelToken(caseId));
+  const b = Buffer.from(token);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
+export function cancelUrl(caseId: string): string {
+  return `${config.baseUrl()}/cancel?case=${caseId}&t=${cancelToken(caseId)}`;
+}

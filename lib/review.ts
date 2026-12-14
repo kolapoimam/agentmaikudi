@@ -3,6 +3,7 @@ import { db, type RefundCase } from "./db";
 import { sendEmail } from "./email";
 import { caseUrl } from "./events";
 import { naira } from "./format";
+import { cancelUrl } from "./otp";
 import { payments, PaymentsError } from "./payments";
 
 export const NEEDS_PERSON = ["refund_failed", "error"];
@@ -47,6 +48,7 @@ export async function personApprove(c: RefundCase, note: string): Promise<{ ok: 
     paymentRef: p.ref,
     caseRef: c.ref,
     caseUrl: caseUrl(c.id),
+    cancelUrl: cancelUrl(c.id),
     explanation
   });
   await store.addStep(c.id, "email", mail.ok ? "Emailed the customer" : "Email did not send", mail.ok ? "Refund approved" : mail.error ?? null);

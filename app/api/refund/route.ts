@@ -4,7 +4,7 @@ import { sendEmail } from "@/lib/email";
 import { refreshPayment } from "@/lib/events";
 import { isEmail, normaliseEmail, shortCode } from "@/lib/format";
 import { body, fail, json, text, safe } from "@/lib/http";
-import { hashCode, newCode, OTP_TTL_MS } from "@/lib/otp";
+import { cancelUrl, hashCode, newCode, OTP_TTL_MS } from "@/lib/otp";
 
 export const dynamic = "force-dynamic";
 
@@ -56,7 +56,8 @@ export const POST = safe(async function handler(req: Request) {
     mode: c.mode,
     amount: 0,
     paymentRef,
-    code
+    code,
+    cancelUrl: cancelUrl(c.id)
   });
   await store.addStep(
     c.id,

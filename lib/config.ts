@@ -21,9 +21,11 @@ export const config = {
   webhookSecret: (mode: Mode) => env(mode === "live" ? "PAY_LIVE_WEBHOOK_SECRET" : "PAY_SANDBOX_WEBHOOK_SECRET"),
   anthropicKey: () => env("ANTHROPIC_API_KEY"),
   gatewayKey: () => env("AI_GATEWAY_API_KEY"),
+  geminiKey: () => env("GEMINI_API_KEY"),
+  geminiModel: () => env("GEMINI_MODEL") ?? "gemini-flash-latest",
   // On Vercel the AI Gateway is reached with the project's own OIDC token, so no key is needed.
-  useGateway: () => !env("ANTHROPIC_API_KEY") && (!!env("AI_GATEWAY_API_KEY") || !!process.env.VERCEL),
-  modelAvailable: () => !!env("ANTHROPIC_API_KEY") || !!env("AI_GATEWAY_API_KEY") || !!process.env.VERCEL,
+  useGateway: () => !env("ANTHROPIC_API_KEY") && !env("GEMINI_API_KEY") && (!!env("AI_GATEWAY_API_KEY") || !!process.env.VERCEL),
+  modelAvailable: () => !!env("ANTHROPIC_API_KEY") || !!env("GEMINI_API_KEY") || !!env("AI_GATEWAY_API_KEY") || !!process.env.VERCEL,
   model: () =>
     env("ANTHROPIC_MODEL") ??
     (!env("ANTHROPIC_API_KEY") && (env("AI_GATEWAY_API_KEY") || process.env.VERCEL) ? "anthropic/claude-sonnet-5.5" : "claude-sonnet-5-5"),

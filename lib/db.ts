@@ -6,6 +6,7 @@ export type PaymentStatus = "pending" | "paid" | "failed" | "refund_processing" 
 export type CaseStatus =
   | "verifying"
   | "expired"
+  | "cancelled"
   | "received"
   | "working"
   | "rejected"

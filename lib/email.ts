@@ -3,7 +3,7 @@ import { Resend } from "resend";
 import { config, type Mode } from "./config";
 import { firstName, naira } from "./format";
 
-export type EmailKind = "code" | "receipt" | "request_received" | "approved" | "rejected" | "refund_sent" | "refund_failed";
+export type EmailKind = "code" | "cancelled" | "receipt" | "request_received" | "approved" | "rejected" | "refund_sent" | "refund_failed";
 
 interface EmailInput {
   kind: EmailKind;
@@ -17,6 +17,7 @@ interface EmailInput {
   explanation?: string;
   reasons?: string[];
   code?: string;
+  cancelUrl?: string;
 }
 
 function esc(s: string): string {
@@ -36,6 +37,12 @@ function content(i: EmailInput): { subject: string; heading: string; lines: stri
           `Enter this code to confirm the refund request for payment ${i.paymentRef} came from you.`,
           "It expires in 10 minutes. If you didn’t ask for a refund, you can ignore this email."
         ]
+      };
+    case "cancelled":
+      return {
+        subject: `Refund request cancelled, ${i.caseRef}`,
+        heading: "Refund request cancelled",
+        lines: [hi, `You cancelled the refund request for payment ${i.paymentRef}.`, "Nothing has been refunded and your payment stays as it is."]
       };
     case "receipt":
       return {
@@ -105,6 +112,7 @@ function content(i: EmailInput): { subject: string; heading: string; lines: stri
 
 const HEADER: Record<EmailKind, string> = {
   code: "think",
+  cancelled: "wave",
   receipt: "coin",
   request_received: "think",
   approved: "phone",
@@ -115,6 +123,7 @@ const HEADER: Record<EmailKind, string> = {
 
 const STATUS: Record<EmailKind, { label: string; bg: string; fg: string }> = {
   code: { label: "YOUR CODE", bg: "#D7EBDD", fg: "#0F3D2A" },
+  cancelled: { label: "CANCELLED", bg: "#D7EBDD", fg: "#0F3D2A" },
   receipt: { label: "PAYMENT SUCCESSFUL", bg: "#3DDC6E", fg: "#121512" },
   request_received: { label: "REVIEWING", bg: "#D7EBDD", fg: "#0F3D2A" },
   approved: { label: "APPROVED", bg: "#3DDC6E", fg: "#121512" },
@@ -159,6 +168,10 @@ export function render(i: EmailInput): { subject: string; html: string; text: st
     ? `<tr><td style="padding:4px 32px 20px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#0F3D2A;border:2px solid #121512;border-radius:14px"><tr><td align="center" style="padding:22px 12px"><span style="font-family:'Courier New',monospace;font-size:40px;font-weight:700;letter-spacing:12px;color:#3DDC6E">${esc(i.code)}</span></td></tr></table></td></tr>`
     : "";
 
+  const cancel = i.cancelUrl
+    ? `<tr><td style="padding:18px 32px 0"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F7E1DB;border:2px solid #121512;border-radius:14px"><tr><td style="padding:14px 16px;${font};font-size:14px;line-height:1.5;color:#121512"><b>Didn’t ask for this refund?</b> <a href="${esc(i.cancelUrl)}" style="color:#A3311F;font-weight:700;text-decoration:underline">${i.kind === "approved" ? "Tell us right away" : "Cancel this request"}</a></td></tr></table></td></tr>`
+    : "";
+
   const cta = c.cta
     ? `<tr><td style="padding:8px 32px 4px"><a href="${esc(c.cta.url)}" style="display:inline-block;background:#3DDC6E;color:#121512;${font};font-size:16px;font-weight:700;text-decoration:none;padding:14px 26px;border:2px solid #121512;border-radius:999px">${esc(c.cta.label)}</a></td></tr>`
     : "";
@@ -177,6 +190,7 @@ ${test}
 ${codeBox}
 <tr><td style="padding:4px 32px 20px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#FFFFFF;border:2px solid #121512;border-radius:14px">${details}</table></td></tr>
 ${cta}
+${cancel}
 <tr><td style="padding:0 0 28px"></td></tr>
 <tr><td style="background:#0F3D2A;padding:20px 32px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
@@ -198,6 +212,7 @@ ${cta}
     "",
     ...rows.map(([k, v]) => `${k}: ${v}`),
     c.cta ? `\n${c.cta.label}: ${c.cta.url}` : "",
+    i.cancelUrl ? `\nDidn’t ask for this refund? ${i.cancelUrl}` : "",
     "\nMai Kudi. Built by Kolapo Imam, https://kolapo.ng"
   ].join("\n");
   return { subject: (i.mode === "sandbox" ? "[TEST] " : "") + c.subject, html, text };
