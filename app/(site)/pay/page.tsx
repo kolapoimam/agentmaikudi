@@ -80,9 +80,6 @@ export default function PayPage() {
               </button>
             ))}
           </div>
-          <span className="hint">
-            Between {fmt(status?.minPayment ?? 100)} and {fmt(max)}. Payments above ₦10,000 can’t be refunded automatically.
-          </span>
         </div>
         {error && <div className="notice err" role="alert"><Icon name="alert" /><p>{error}</p></div>}
         <button className="btn block" type="submit" disabled={busy || status?.paused}>
