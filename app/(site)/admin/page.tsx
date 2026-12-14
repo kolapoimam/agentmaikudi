@@ -41,6 +41,7 @@ export default function Admin() {
   const [draft, setDraft] = useState<Filters>(EMPTY);
   const [showFilters, setShowFilters] = useState(false);
   const [menuId, setMenuId] = useState<string | null>(null);
+  const [menuPos, setMenuPos] = useState<{ top: number; left: number; up: boolean } | null>(null);
   const [page, setPage] = useState(1);
   const [needLogin, setNeedLogin] = useState(false);
   const [pass, setPass] = useState("");
@@ -82,11 +83,16 @@ export default function Admin() {
       if (!(e.target as HTMLElement).closest(".kebab-wrap")) setMenuId(null);
     };
     const esc = (e: KeyboardEvent) => e.key === "Escape" && setMenuId(null);
+    const shut = () => setMenuId(null);
     document.addEventListener("click", close);
     document.addEventListener("keydown", esc);
+    window.addEventListener("scroll", shut, true);
+    window.addEventListener("resize", shut);
     return () => {
       document.removeEventListener("click", close);
       document.removeEventListener("keydown", esc);
+      window.removeEventListener("scroll", shut, true);
+      window.removeEventListener("resize", shut);
     };
   }, [menuId]);
 
@@ -321,12 +327,24 @@ export default function Admin() {
                             aria-label={`Actions for ${c.ref}`}
                             aria-haspopup="menu"
                             aria-expanded={menuId === c.id}
-                            onClick={() => setMenuId(menuId === c.id ? null : c.id)}
+                            onClick={(e) => {
+                              if (menuId === c.id) return setMenuId(null);
+                              const r = e.currentTarget.getBoundingClientRect();
+                              const width = 210;
+                              const height = needs ? 150 : 110;
+                              const up = window.innerHeight - r.bottom < height + 16;
+                              setMenuPos({
+                                top: up ? r.top - height - 6 : r.bottom + 6,
+                                left: Math.max(8, Math.min(r.right - width, window.innerWidth - width - 8)),
+                                up
+                              });
+                              setMenuId(c.id);
+                            }}
                           >
                             <Icon name="more" size={18} />
                           </button>
-                          {menuId === c.id && (
-                            <div className="menu" role="menu">
+                          {menuId === c.id && menuPos && (
+                            <div className="menu" role="menu" style={{ top: menuPos.top, left: menuPos.left }}>
                               <Link role="menuitem" href={`/case/${c.id}`} target="_blank"><Icon name="eye" size={16} /> View case</Link>
                               {needs && (
                                 <button
