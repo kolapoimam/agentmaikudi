@@ -17,7 +17,7 @@ export async function GET() {
       liveKey: !!config.apiKey("live"),
       sandboxWebhook: !!config.webhookSecret("sandbox"),
       liveWebhook: !!config.webhookSecret("live"),
-      model: !!config.anthropicKey(),
+      model: config.modelAvailable(),
       email: !config.mockEmail(),
       database: !!config.supabaseUrl()
     },

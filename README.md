@@ -96,7 +96,7 @@ flowchart LR
 | Emails | `lib/email.ts` |
 | Database | `lib/db.ts`, `supabase/schema.sql` |
 
-Stack: Next.js 16, TypeScript, Claude through the Anthropic API, Supabase, Resend, Vercel.
+Stack: Next.js 16, TypeScript, Claude Sonnet 5.5 through Vercel AI Gateway, Supabase, Resend, Vercel.
 
 ## Set up
 

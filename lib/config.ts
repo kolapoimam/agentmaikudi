@@ -20,7 +20,13 @@ export const config = {
   apiBase: (mode: Mode) => (mode === "live" ? "https://api.bachs.io" : "https://sandbox-api.bachs.io"),
   webhookSecret: (mode: Mode) => env(mode === "live" ? "PAY_LIVE_WEBHOOK_SECRET" : "PAY_SANDBOX_WEBHOOK_SECRET"),
   anthropicKey: () => env("ANTHROPIC_API_KEY"),
-  model: () => env("ANTHROPIC_MODEL") ?? "claude-sonnet-5-5",
+  gatewayKey: () => env("AI_GATEWAY_API_KEY"),
+  // On Vercel the AI Gateway is reached with the project's own OIDC token, so no key is needed.
+  useGateway: () => !env("ANTHROPIC_API_KEY") && (!!env("AI_GATEWAY_API_KEY") || !!process.env.VERCEL),
+  modelAvailable: () => !!env("ANTHROPIC_API_KEY") || !!env("AI_GATEWAY_API_KEY") || !!process.env.VERCEL,
+  model: () =>
+    env("ANTHROPIC_MODEL") ??
+    (!env("ANTHROPIC_API_KEY") && (env("AI_GATEWAY_API_KEY") || process.env.VERCEL) ? "anthropic/claude-sonnet-5.5" : "claude-sonnet-5-5"),
   resendKey: () => env("RESEND_API_KEY"),
   emailFrom: () => env("EMAIL_FROM") ?? "Mai Kudi <maikudi@sportcliq.com>",
   emailReplyTo: () => env("EMAIL_REPLY_TO"),

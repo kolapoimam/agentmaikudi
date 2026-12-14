@@ -1,5 +1,6 @@
 // Mai Kudi. The model reads the case, calls tools and explains. The rules in code decide.
 import Anthropic from "@anthropic-ai/sdk";
+import { getVercelOidcToken } from "@vercel/oidc";
 import { config } from "./config";
 import { db, type Payment, type RefundCase } from "./db";
 import { sendEmail } from "./email";
@@ -259,7 +260,14 @@ async function runWithoutModel(ctx: Ctx): Promise<void> {
 }
 
 async function runWithModel(ctx: Ctx): Promise<void> {
-  const client = new Anthropic({ apiKey: config.anthropicKey(), timeout: 30_000, maxRetries: 1 });
+  const client = config.useGateway()
+    ? new Anthropic({
+        apiKey: config.gatewayKey() ?? (await getVercelOidcToken()),
+        baseURL: "https://ai-gateway.vercel.sh",
+        timeout: 30_000,
+        maxRetries: 1
+      })
+    : new Anthropic({ apiKey: config.anthropicKey(), timeout: 30_000, maxRetries: 1 });
   const store = db();
   const messages: Anthropic.Messages.MessageParam[] = [
     {
@@ -321,7 +329,7 @@ export async function runCase(caseId: string): Promise<void> {
   const ctx: Ctx = { c, payment: null, charge: null, check: null, finished: false };
 
   try {
-    if (config.anthropicKey()) {
+    if (config.modelAvailable()) {
       try {
         await runWithModel(ctx);
       } catch (e) {

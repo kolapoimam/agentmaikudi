@@ -13,7 +13,7 @@ type Overview = {
 
 const SETUP_LABELS: Record<string, string> = {
   database: "Database connected",
-  model: "AI model key",
+  model: "AI model",
   email: "Email key",
   sandboxKey: "Sandbox payment key",
   sandboxWebhook: "Sandbox webhook secret",
