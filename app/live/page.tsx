@@ -1,4 +1,5 @@
 "use client";
+import { Footer } from "@/components/Footer";
 import { FINAL, statusPill, Timeline, type StepView } from "@/components/Timeline";
 import { usePoll } from "@/components/usePoll";
 
@@ -115,6 +116,7 @@ export default function LiveBoard() {
           </div>
         </aside>
       </div>
+      <Footer />
     </div>
   );
 }

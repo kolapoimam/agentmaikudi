@@ -18,8 +18,6 @@ interface EmailInput {
   reasons?: string[];
 }
 
-const C = { cream: "#F5F0E6", paper: "#FBF8F1", ink: "#121512", soft: "#3C463F", forest: "#0F3D2A", lime: "#3DDC6E" };
-
 function esc(s: string): string {
   return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 }
@@ -57,7 +55,7 @@ function content(i: EmailInput): { subject: string; heading: string; lines: stri
         lines: [
           hi,
           i.explanation ?? `Your refund of ${amt} meets our refund rules.`,
-          "We have started the refund. We will email you again once the money has left us."
+          "We will email you again once the money has left us."
         ],
         cta: i.caseUrl ? { label: "Follow your request", url: i.caseUrl } : undefined
       };
@@ -98,30 +96,96 @@ function content(i: EmailInput): { subject: string; heading: string; lines: stri
   }
 }
 
-function render(i: EmailInput): { subject: string; html: string; text: string } {
+const HEADER: Record<EmailKind, string> = {
+  receipt: "coin",
+  request_received: "think",
+  approved: "phone",
+  rejected: "think",
+  refund_sent: "wave",
+  refund_failed: "think"
+};
+
+const STATUS: Record<EmailKind, { label: string; bg: string; fg: string }> = {
+  receipt: { label: "PAYMENT RECEIVED", bg: "#3DDC6E", fg: "#121512" },
+  request_received: { label: "REVIEWING", bg: "#D7EBDD", fg: "#0F3D2A" },
+  approved: { label: "APPROVED", bg: "#3DDC6E", fg: "#121512" },
+  rejected: { label: "NOT APPROVED", bg: "#F7E1DB", fg: "#A3311F" },
+  refund_sent: { label: "REFUND SENT", bg: "#0F3D2A", fg: "#3DDC6E" },
+  refund_failed: { label: "NEEDS A PERSON", bg: "#F7E1DB", fg: "#A3311F" }
+};
+
+export function render(i: EmailInput): { subject: string; html: string; text: string } {
   const c = content(i);
-  const testNote =
+  const base = config.baseUrl();
+  const status = STATUS[i.kind];
+  const font = "font-family:Arial,Helvetica,sans-serif";
+
+  const test =
     i.mode === "sandbox"
-      ? `<p style="margin:0 0 16px;font:600 12px/1.4 Arial,sans-serif;letter-spacing:1px;color:${C.forest};text-transform:uppercase">Test mode, no real money</p>`
+      ? `<tr><td style="padding:20px 32px 0"><span style="display:inline-block;background:#FFE58A;color:#121512;border:2px solid #121512;border-radius:999px;padding:5px 12px;${font};font-size:12px;font-weight:700;letter-spacing:1.5px">TEST · NO REAL MONEY</span></td></tr>`
       : "";
-  const body = c.lines
-    .map((l) => `<p style="margin:0 0 14px;font:16px/1.55 Arial,sans-serif;color:${C.soft}">${esc(l)}</p>`)
+
+  const rows: [string, string][] = [];
+  if (i.amount > 0) rows.push(["Amount", naira(i.amount)]);
+  rows.push(["Payment reference", i.paymentRef]);
+  if (i.caseRef) rows.push(["Refund request", i.caseRef]);
+  const details = rows
+    .map(
+      ([k, v], n) =>
+        `<tr><td style="padding:12px 16px;${n ? "border-top:1px solid #E4DDCF;" : ""}${font};font-size:14px;color:#5D675F">${esc(k)}</td><td align="right" style="padding:12px 16px;${n ? "border-top:1px solid #E4DDCF;" : ""}font-family:'Courier New',monospace;font-size:15px;font-weight:700;color:#121512">${esc(v)}</td></tr>`
+    )
     .join("");
+
+  const greeting = c.lines[0];
+  const body = c.lines
+    .slice(1)
+    .map((l) =>
+      l === "What did not pass"
+        ? `<p style="margin:18px 0 6px;${font};font-size:13px;font-weight:700;letter-spacing:1px;color:#A3311F;text-transform:uppercase">${esc(l)}</p>`
+        : `<p style="margin:0 0 12px;${font};font-size:16px;line-height:1.6;color:#3C463F">${esc(l)}</p>`
+    )
+    .join("");
+
   const cta = c.cta
-    ? `<p style="margin:24px 0 8px"><a href="${esc(c.cta.url)}" style="display:inline-block;background:${C.lime};color:${C.ink};font:700 15px Arial,sans-serif;text-decoration:none;padding:14px 22px;border:2px solid ${C.ink};border-radius:12px">${esc(c.cta.label)}</a></p>`
+    ? `<tr><td style="padding:8px 32px 4px"><a href="${esc(c.cta.url)}" style="display:inline-block;background:#3DDC6E;color:#121512;${font};font-size:16px;font-weight:700;text-decoration:none;padding:14px 26px;border:2px solid #121512;border-radius:999px">${esc(c.cta.label)}</a></td></tr>`
     : "";
-  const html = `<!doctype html><html><body style="margin:0;background:${C.cream};padding:32px 16px">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center">
-<table role="presentation" width="100%" style="max-width:520px;background:${C.paper};border:2px solid ${C.ink};border-radius:20px" cellpadding="0" cellspacing="0"><tr><td style="padding:28px">
-<p style="margin:0 0 20px;font:700 18px Arial,sans-serif;color:${C.forest}">Mai Kudi</p>
-${testNote}
-<h1 style="margin:0 0 16px;font:700 24px/1.25 Arial,sans-serif;color:${C.ink}">${esc(c.heading)}</h1>
-${body}${cta}
+
+  const html = `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light only"><title>${esc(c.subject)}</title></head>
+<body style="margin:0;padding:0;background:#F5F0E6">
+<div style="display:none;max-height:0;overflow:hidden">${esc(c.heading)}</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F5F0E6"><tr><td align="center" style="padding:28px 12px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:#FBF8F1;border:2px solid #121512;border-radius:20px;overflow:hidden">
+<tr><td style="padding:0;line-height:0"><img src="${base}/email/header-${HEADER[i.kind]}.png" width="600" alt="Mai Kudi" style="display:block;width:100%;max-width:600px;height:auto;border:0"></td></tr>
+${test}
+<tr><td style="padding:22px 32px 0"><span style="display:inline-block;background:${status.bg};color:${status.fg};border-radius:999px;padding:6px 12px;${font};font-size:12px;font-weight:700;letter-spacing:1.5px">${status.label}</span></td></tr>
+<tr><td style="padding:14px 32px 0"><h1 style="margin:0;${font};font-size:26px;line-height:1.25;font-weight:700;color:#121512">${esc(c.heading)}</h1></td></tr>
+<tr><td style="padding:16px 32px 4px"><p style="margin:0 0 12px;${font};font-size:16px;line-height:1.6;color:#121512">${esc(greeting)}</p>${body}</td></tr>
+<tr><td style="padding:4px 32px 20px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#FFFFFF;border:2px solid #121512;border-radius:14px">${details}</table></td></tr>
+${cta}
+<tr><td style="padding:0 0 28px"></td></tr>
+<tr><td style="background:#0F3D2A;padding:20px 32px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
+<td style="${font};font-size:14px;font-weight:700;color:#F5F0E6">Mai Kudi</td>
+<td align="right" style="${font};font-size:13px;color:#BFD8C8">Built by <a href="https://kolapo.ng" style="color:#3DDC6E;font-weight:700;text-decoration:underline">Kolapo Imam</a></td>
+</tr></table>
+</td></tr>
+</table>
+<p style="margin:14px 0 0;${font};font-size:12px;color:#5D675F">A live AI agent demo for payments and commerce</p>
 </td></tr></table>
-<p style="margin:16px 0 0;font:12px Arial,sans-serif;color:${C.soft}">Sent by Mai Kudi, a merchant support agent</p>
-</td></tr></table></body></html>`;
-  const text = [c.heading, "", ...c.lines, c.cta ? `\n${c.cta.label}: ${c.cta.url}` : ""].join("\n");
-  return { subject: c.subject, html, text };
+</body></html>`;
+
+  const text = [
+    i.mode === "sandbox" ? "TEST · NO REAL MONEY\n" : "",
+    c.heading,
+    "",
+    ...c.lines,
+    "",
+    ...rows.map(([k, v]) => `${k}: ${v}`),
+    c.cta ? `\n${c.cta.label}: ${c.cta.url}` : "",
+    "\nMai Kudi. Built by Kolapo Imam, https://kolapo.ng"
+  ].join("\n");
+  return { subject: (i.mode === "sandbox" ? "[TEST] " : "") + c.subject, html, text };
 }
 
 export async function sendEmail(i: EmailInput): Promise<{ ok: boolean; id?: string; error?: string }> {

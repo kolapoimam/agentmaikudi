@@ -171,9 +171,20 @@ async function approve(ctx: Ctx, explanation: string): Promise<Record<string, un
     await store.addStep(ctx.c.id, "act", "Refund issued", `Full refund of ${naira(p.amount)} started.`);
   } catch (e) {
     const msg = e instanceof PaymentsError ? e.message : "The refund request failed";
+    console.error(
+      "refund create failed",
+      JSON.stringify({
+        payment: p.ref,
+        mode: p.mode,
+        charge: chargeId,
+        status: e instanceof PaymentsError ? e.status : null,
+        code: e instanceof PaymentsError ? e.code : null,
+        message: e instanceof Error ? e.message : String(e)
+      })
+    );
     await store.updatePayment(p.ref, { status: "paid", refund_ref: null });
     await store.updateCase(ctx.c.id, { status: "refund_failed" });
-    await store.addStep(ctx.c.id, "error", "Refund could not start", msg);
+    await store.addStep(ctx.c.id, "error", "Refund could not start", "The payment system did not accept the refund. A person will follow up.");
     await sendEmail({
       kind: "refund_failed",
       to: p.email,
