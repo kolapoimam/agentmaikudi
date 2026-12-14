@@ -1,13 +1,13 @@
 "use client";
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { Fragment, useCallback, useEffect, useState } from "react";
 import { Icon } from "@/components/Icon";
 import { statusPill } from "@/components/Timeline";
 
 type Overview = {
   settings: { mode: "sandbox" | "live"; paused: boolean };
   setup: Record<string, boolean>;
-  cases: { id: string; ref: string; payment_ref: string; email: string; status: string; amount: number | null; created_at: string; mode: string }[];
+  cases: { id: string; ref: string; payment_ref: string; email: string; status: string; amount: number | null; created_at: string; mode: string; reason: string }[];
   payments: { ref: string; mode: string; name: string; email: string; amount: number; status: string; created_at: string }[];
 };
 
@@ -29,6 +29,27 @@ export default function Admin() {
   const [pass, setPass] = useState("");
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [note, setNote] = useState("");
+  const [reviewMsg, setReviewMsg] = useState<string | null>(null);
+
+  async function review(id: string, action: "approve" | "reject") {
+    if (action === "reject" && note.trim().length < 5) return setReviewMsg("Write a short reason for the customer first.");
+    if (action === "approve" && !confirm("Approve and refund this payment in full?")) return;
+    setBusy(true);
+    setReviewMsg(null);
+    const res = await fetch(`/api/admin/cases/${id}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action, note })
+    });
+    const j = await res.json().catch(() => ({ error: "Something went wrong on our side. Try again in a moment." }));
+    setBusy(false);
+    if (!res.ok) return setReviewMsg(j.error ?? "Could not save");
+    setOpenId(null);
+    setNote("");
+    load();
+  }
 
   const load = useCallback(async () => {
     const res = await fetch("/api/admin/overview", { cache: "no-store" });
@@ -36,8 +57,9 @@ export default function Admin() {
       setNeedLogin(true);
       return;
     }
+    if (!res.ok) return;
     setNeedLogin(false);
-    setData(await res.json());
+    setData(await res.json().catch(() => null));
   }, []);
 
   useEffect(() => {
@@ -54,7 +76,7 @@ export default function Admin() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ passcode: pass })
     });
-    const j = await res.json();
+    const j = await res.json().catch(() => ({ error: "Something went wrong on our side. Try again in a moment." }));
     if (!res.ok) return setMsg(j.error ?? "Could not sign in");
     setPass("");
     load();
@@ -69,7 +91,7 @@ export default function Admin() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(patch)
     });
-    const j = await res.json();
+    const j = await res.json().catch(() => ({ error: "Something went wrong on our side. Try again in a moment." }));
     setBusy(false);
     if (!res.ok) return setMsg(j.error ?? "Could not save");
     load();
@@ -101,6 +123,15 @@ export default function Admin() {
       </div>
 
       {msg && <div className="notice err" role="alert"><Icon name="alert" /><p>{msg}</p></div>}
+      {data.cases.some((c) => c.status === "refund_failed" || c.status === "error") && (
+        <div className="notice err" role="status">
+          <Icon name="alert" />
+          <p>
+            <b>{data.cases.filter((c) => c.status === "refund_failed" || c.status === "error").length} case(s) need a person.</b> Open Review on
+            the case below to approve or reject it.
+          </p>
+        </div>
+      )}
 
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: 24 }}>
         <div className="card stack">
@@ -136,15 +167,67 @@ export default function Admin() {
             <tbody>
               {data.cases.map((c) => {
                 const p = statusPill(c.status);
+                const needs = c.status === "refund_failed" || c.status === "error";
+                const open = openId === c.id;
                 return (
-                  <tr key={c.id}>
-                    <td>{time(c.created_at)}</td>
-                    <td><Link href={`/case/${c.id}`}>{c.ref}</Link></td>
-                    <td>{c.payment_ref}</td>
-                    <td>{c.amount ? fmt(c.amount) : "None"}</td>
-                    <td>{c.email}</td>
-                    <td><span className={`pill ${p.cls}`}>{p.label}</span></td>
-                  </tr>
+                  <Fragment key={c.id}>
+                    <tr>
+                      <td>{time(c.created_at)}</td>
+                      <td><Link href={`/case/${c.id}`}>{c.ref}</Link></td>
+                      <td>{c.payment_ref}</td>
+                      <td>{c.amount ? fmt(c.amount) : "None"}</td>
+                      <td>{c.email}</td>
+                      <td>
+                        <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+                          <span className={`pill ${p.cls}`}>{p.label}</span>
+                          {needs && (
+                            <button
+                              type="button"
+                              className="chip"
+                              aria-expanded={open}
+                              onClick={() => {
+                                setOpenId(open ? null : c.id);
+                                setNote("");
+                                setReviewMsg(null);
+                              }}
+                            >
+                              {open ? "Close" : "Review"}
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                    {open && (
+                      <tr>
+                        <td colSpan={6} style={{ background: "var(--cream)" }}>
+                          <div className="stack" style={{ padding: 8 }}>
+                            <p className="small">
+                              Reason from the customer: <b>{c.reason}</b>
+                            </p>
+                            <div className="field">
+                              <label htmlFor={`note-${c.id}`}>Message to the customer</label>
+                              <textarea
+                                id={`note-${c.id}`}
+                                value={note}
+                                onChange={(e) => setNote(e.target.value)}
+                                maxLength={600}
+                                placeholder="Required when rejecting. Optional when approving."
+                              />
+                            </div>
+                            {reviewMsg && <div className="notice err" role="alert"><Icon name="alert" /><p>{reviewMsg}</p></div>}
+                            <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
+                              <button className="btn" type="button" disabled={busy} onClick={() => review(c.id, "approve")}>
+                                <Icon name="check" /> Approve and refund
+                              </button>
+                              <button className="btn danger" type="button" disabled={busy} onClick={() => review(c.id, "reject")}>
+                                <Icon name="x" /> Reject with reason
+                              </button>
+                            </div>
+                          </div>
+                        </td>
+                      </tr>
+                    )}
+                  </Fragment>
                 );
               })}
               {data.cases.length === 0 && <tr><td colSpan={6}>No refund requests yet.</td></tr>}

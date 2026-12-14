@@ -35,7 +35,7 @@ export async function markRefundDone(payment: Payment, outcome: "success" | "fai
   if (outcome === "failed" && payment.status === "refund_failed") return;
 
   await store.updatePayment(payment.ref, { status: outcome === "success" ? "refunded" : "refund_failed" });
-  const refCase = payment.refund_ref ? await store.getCaseByRef(payment.refund_ref) : null;
+  const refCase = payment.refund_ref ? await store.getCaseByRef(payment.refund_ref.replace(/-P[A-Z0-9]{4}$/, "")) : null;
   if (refCase) {
     await store.updateCase(refCase.id, { status: outcome === "success" ? "refunded" : "refund_failed" });
     await store.addStep(

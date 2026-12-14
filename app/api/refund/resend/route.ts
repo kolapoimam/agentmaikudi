@@ -1,12 +1,12 @@
 import { clientIp, rateLimited } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { sendEmail } from "@/lib/email";
-import { body, fail, json, text } from "@/lib/http";
+import { body, fail, json, text, safe } from "@/lib/http";
 import { hashCode, newCode, OTP_RESEND_MS, OTP_TTL_MS } from "@/lib/otp";
 
 export const dynamic = "force-dynamic";
 
-export async function POST(req: Request) {
+export const POST = safe(async function handler(req: Request) {
   if (rateLimited("resend:" + clientIp(req), 4, 60_000)) return fail("Too many tries. Wait a minute.", 429);
   const b = await body(req);
   const store = db();
@@ -38,4 +38,4 @@ export async function POST(req: Request) {
   if (!mail.ok) return fail("We couldn’t send your code. Try again in a moment.", 502);
   await store.addStep(c.id, "email", "Sent a new code", null);
   return json({ ok: true });
-}
+});

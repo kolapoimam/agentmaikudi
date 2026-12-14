@@ -1,11 +1,11 @@
 import { db } from "@/lib/db";
 import { refreshRefund } from "@/lib/events";
 import { maskEmail } from "@/lib/format";
-import { fail, json } from "@/lib/http";
+import { fail, json, safe } from "@/lib/http";
 
 export const dynamic = "force-dynamic";
 
-export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> }) {
+export const GET = safe(async function handler(_req: Request, ctx: { params: Promise<{ id: string }> }) {
   const { id } = await ctx.params;
   const store = db();
   let c = await store.getCase(id);
@@ -34,4 +34,4 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
     },
     steps: steps.map((s) => ({ id: s.id, kind: s.kind, title: s.title, detail: s.detail, at: s.created_at }))
   });
-}
+});

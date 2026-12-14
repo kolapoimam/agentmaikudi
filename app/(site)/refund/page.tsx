@@ -26,7 +26,7 @@ export default function RefundPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email, payment_ref: ref, reason })
       });
-      const j = await res.json();
+      const j = await res.json().catch(() => ({ error: "Something went wrong on our side. Try again in a moment." }));
       if (!res.ok) throw new Error(j.error ?? "Something went wrong");
       window.location.href = `/refund/verify?case=${j.id}`;
     } catch (err) {

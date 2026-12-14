@@ -4,14 +4,14 @@ import { clientIp, rateLimited } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { sendEmail } from "@/lib/email";
 import { caseUrl } from "@/lib/events";
-import { body, fail, json, text } from "@/lib/http";
+import { body, fail, json, text, safe } from "@/lib/http";
 import { codeMatches, OTP_MAX_ATTEMPTS } from "@/lib/otp";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
 
 // Step two: the customer types the code. A match hands the case to Mai Kudi.
-export async function POST(req: Request) {
+export const POST = safe(async function handler(req: Request) {
   if (rateLimited("verify:" + clientIp(req), 12, 60_000)) return fail("Too many tries. Wait a minute.", 429);
   const b = await body(req);
   const id = text(b.id, 40);
@@ -62,4 +62,4 @@ export async function POST(req: Request) {
   });
 
   return json({ id: c.id, ok: true });
-}
+});

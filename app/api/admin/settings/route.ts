@@ -1,11 +1,11 @@
 import { isAdmin } from "@/lib/auth";
 import { config, type Mode } from "@/lib/config";
 import { db } from "@/lib/db";
-import { body, fail, json } from "@/lib/http";
+import { body, fail, json, safe } from "@/lib/http";
 
 export const dynamic = "force-dynamic";
 
-export async function POST(req: Request) {
+export const POST = safe(async function handler(req: Request) {
   if (!(await isAdmin())) return fail("Sign in first.", 401);
   const b = await body(req);
   const patch: { mode?: Mode; paused?: boolean } = {};
@@ -16,4 +16,4 @@ export async function POST(req: Request) {
   if (typeof b.paused === "boolean") patch.paused = b.paused;
   const s = await db().setSettings(patch);
   return json(s);
-}
+});

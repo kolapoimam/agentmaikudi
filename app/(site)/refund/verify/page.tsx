@@ -27,7 +27,7 @@ export default function VerifyPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id, code: value })
       });
-      const j = await res.json();
+      const j = await res.json().catch(() => ({ error: "Something went wrong on our side. Try again in a moment." }));
       if (!res.ok) {
         if (res.status === 410) setExpired(true);
         throw new Error(j.error ?? "Something went wrong");
@@ -50,7 +50,7 @@ export default function VerifyPage() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ id })
     });
-    const j = await res.json();
+    const j = await res.json().catch(() => ({ error: "Something went wrong on our side. Try again in a moment." }));
     if (!res.ok) return setError(j.error ?? "Could not send a new code");
     setExpired(false);
     setNote("We sent a new code. Check your inbox.");

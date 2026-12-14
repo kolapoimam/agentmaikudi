@@ -199,6 +199,12 @@ const mock = {
     const c = mockState().charges.get(chargeId);
     if (!c) throw new PaymentsError("Not found", "NOT_FOUND", 404);
     if (c.refunded) throw new PaymentsError("Already refunded", "CONFLICT", 409);
+    const g = globalThis as unknown as { __mockFailed?: Set<string> };
+    g.__mockFailed ??= new Set();
+    if (process.env.MOCK_REFUND_FAIL === "1" && !g.__mockFailed.has(chargeId)) {
+      g.__mockFailed.add(chargeId);
+      throw new PaymentsError("Declined in local test", "DECLINED", 400);
+    }
     c.refunded = true;
     const refundId = "ref_mock_" + randomUUID().slice(0, 8);
     mockState().refunds.set(refundId, Date.now());

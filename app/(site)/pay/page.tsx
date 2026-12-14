@@ -34,7 +34,7 @@ export default function PayPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ name, email, amount: value })
       });
-      const j = await res.json();
+      const j = await res.json().catch(() => ({ error: "Something went wrong on our side. Try again in a moment." }));
       if (!res.ok) throw new Error(j.error ?? "Something went wrong");
       window.location.href = j.url;
     } catch (err) {

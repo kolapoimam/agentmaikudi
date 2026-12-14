@@ -1,11 +1,11 @@
 import { db } from "@/lib/db";
 import { refreshRefund } from "@/lib/events";
 import { maskEmail } from "@/lib/format";
-import { json } from "@/lib/http";
+import { json, safe } from "@/lib/http";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export const GET = safe(async function handler() {
   const store = db();
   const pending = (await store.recentCases(8)).filter((c) => c.status === "refund_processing").slice(0, 3);
   for (const c of pending) {
@@ -47,4 +47,4 @@ export async function GET() {
       rejected: cases.filter((c) => c.status === "rejected").length
     }
   });
-}
+});

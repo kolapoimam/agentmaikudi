@@ -1,13 +1,13 @@
 import { RULES, config } from "@/lib/config";
 import { db } from "@/lib/db";
 import { isEmail, naira, normaliseEmail, shortCode, toDecimalString } from "@/lib/format";
-import { body, fail, json, text } from "@/lib/http";
+import { body, fail, json, text, safe } from "@/lib/http";
 import { payments, PaymentsError } from "@/lib/payments";
 import { clientIp, rateLimited } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
-export async function POST(req: Request) {
+export const POST = safe(async function handler(req: Request) {
   if (rateLimited("pay:" + clientIp(req), 8, 60_000)) return fail("Too many tries. Wait a minute and try again.", 429);
   const b = await body(req);
   const name = text(b.name, 80);
@@ -60,4 +60,4 @@ export async function POST(req: Request) {
     console.error("checkout failed", e instanceof PaymentsError ? `${e.status} ${e.code} ${e.message}` : e);
     return fail("We could not start the payment. Try again.", 502);
   }
-}
+});

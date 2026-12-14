@@ -13,7 +13,7 @@ export function usePoll<T>(url: string | null, intervalMs: number | ((data: T | 
     const tick = async () => {
       try {
         const res = await fetch(url, { cache: "no-store" });
-        const j = await res.json();
+        const j = await res.json().catch(() => ({ error: "Something went wrong on our side. Try again in a moment." }));
         if (!res.ok) throw new Error(j.error ?? "Could not load");
         if (!stopped) {
           dataRef.current = j;

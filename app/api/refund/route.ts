@@ -3,13 +3,13 @@ import { db } from "@/lib/db";
 import { sendEmail } from "@/lib/email";
 import { refreshPayment } from "@/lib/events";
 import { isEmail, normaliseEmail, shortCode } from "@/lib/format";
-import { body, fail, json, text } from "@/lib/http";
+import { body, fail, json, text, safe } from "@/lib/http";
 import { hashCode, newCode, OTP_TTL_MS } from "@/lib/otp";
 
 export const dynamic = "force-dynamic";
 
 // Step one of a refund: record the request and email a six digit code to prove it comes from the email owner.
-export async function POST(req: Request) {
+export const POST = safe(async function handler(req: Request) {
   if (rateLimited("refund:" + clientIp(req), 6, 60_000)) return fail("Too many requests. Wait a minute and try again.", 429);
   const b = await body(req);
   const email = normaliseEmail(text(b.email, 254));
@@ -67,4 +67,4 @@ export async function POST(req: Request) {
   if (!mail.ok) return fail("We couldn’t send your code. Try again in a moment.", 502);
 
   return json({ id: c.id, ref: c.ref });
-}
+});

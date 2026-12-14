@@ -2,11 +2,11 @@ import { isAdmin } from "@/lib/auth";
 import { config } from "@/lib/config";
 import { db } from "@/lib/db";
 import { maskEmail } from "@/lib/format";
-import { fail, json } from "@/lib/http";
+import { fail, json, safe } from "@/lib/http";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export const GET = safe(async function handler() {
   if (!(await isAdmin())) return fail("Sign in first.", 401);
   const store = db();
   const [settings, cases, pays] = await Promise.all([store.getSettings(), store.recentCases(30), store.recentPayments(30)]);
@@ -32,4 +32,4 @@ export async function GET() {
       created_at: p.created_at
     }))
   });
-}
+});
