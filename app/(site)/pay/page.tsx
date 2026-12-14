@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { Icon } from "@/components/Icon";
 import { usePoll } from "@/components/usePoll";
+import { checks, useValidate } from "@/components/useValidate";
 
 type Status = { mode: "sandbox" | "live"; paused: boolean; maxPayment: number; minPayment: number };
 const PRESETS = [500, 2000, 5000, 15000];
@@ -23,10 +24,27 @@ export default function PayPage() {
   const max = status?.maxPayment ?? 5000;
   const presets = PRESETS.filter((p) => p <= max);
   const value = Number(amount);
+  const min = status?.minPayment ?? 100;
+  const nameV = useValidate(name, checks.name);
+  const emailV = useValidate(email, checks.email);
+  const amountV = useValidate(amount, (v) => {
+    const n = Number(v);
+    if (v.trim() === "" || !Number.isFinite(n) || n <= 0) return "Enter an amount.";
+    if (n < min) return `The smallest amount is ${fmt(min)}.`;
+    if (n > max) return `The most you can pay right now is ${fmt(max)}.`;
+    return null;
+  }, 300);
+  const allValid = nameV.valid && emailV.valid && amountV.valid;
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
+    if (!allValid) {
+      nameV.touch();
+      emailV.touch();
+      amountV.touch();
+      return;
+    }
     setBusy(true);
     try {
       const res = await fetch("/api/pay", {
@@ -60,16 +78,18 @@ export default function PayPage() {
       <form className="card stack" onSubmit={submit} noValidate>
         <div className="field">
           <label htmlFor="name">Your name</label>
-          <input id="name" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} required maxLength={80} />
+          <input id="name" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} onBlur={nameV.onBlur} aria-invalid={!!nameV.error} aria-describedby="name-msg" required maxLength={80} />
+          {nameV.error && <span id="name-msg" className="field-err">{nameV.error}</span>}
         </div>
         <div className="field">
           <label htmlFor="email">Email</label>
-          <input id="email" type="email" inputMode="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
-          <span className="hint">Your receipt and refund updates go here.</span>
+          <input id="email" type="email" inputMode="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value.trim())} onBlur={emailV.onBlur} aria-invalid={!!emailV.error} aria-describedby="email-msg" required />
+          {emailV.error ? <span id="email-msg" className="field-err">{emailV.error}</span> : <span id="email-msg" className="hint">Your receipt goes here.</span>}
         </div>
         <div className="field">
           <label htmlFor="amount">Amount in naira</label>
-          <input id="amount" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^\d.]/g, ""))} required />
+          <input id="amount" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^\d.]/g, ""))} onBlur={amountV.onBlur} aria-invalid={!!amountV.error} aria-describedby="amount-msg" required />
+          {amountV.error && <span id="amount-msg" className="field-err">{amountV.error}</span>}
           <div className="chips" role="group" aria-label="Quick amounts">
             {presets.map((p) => (
               <button type="button" className="chip" key={p} aria-pressed={value === p} onClick={() => setAmount(String(p))}>

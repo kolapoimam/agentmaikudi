@@ -124,7 +124,8 @@ input, textarea, select {
 }
 textarea { min-height: 96px; resize: vertical; }
 input::placeholder, textarea::placeholder { color: #6c756d; }
-input[aria-invalid="true"] { border-color: var(--red); }
+input[aria-invalid="true"], textarea[aria-invalid="true"] { border-color: var(--red); background: #FFF8F6; }
+.field-err { display: flex; gap: 6px; align-items: center; font-size: 14px; font-weight: 600; color: var(--red); }
 .chips { display: flex; flex-wrap: wrap; gap: var(--s2); }
 .chip {
   font: 600 14px var(--body); padding: 8px 14px; border-radius: 999px; cursor: pointer;
@@ -163,12 +164,13 @@ input[aria-invalid="true"] { border-color: var(--red); }
 .spin { width: 22px; height: 22px; border-radius: 999px; border: 3px solid var(--sage); border-top-color: var(--green); animation: spin 0.8s linear infinite; flex: none; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
-/* Status pills */
-.pill { display: inline-flex; align-items: center; gap: 6px; font: 700 13px var(--body); padding: 5px 12px; border-radius: 999px; border: 2px solid var(--ink); white-space: nowrap; }
-.pill.ok { background: var(--lime); }
-.pill.no { background: var(--redbg); }
-.pill.wait { background: var(--paper); }
-.pill.info { background: var(--mint); }
+/* Status labels */
+.pill { display: inline-flex; align-items: center; gap: 6px; font: 600 12.5px var(--body); padding: 4px 10px; border-radius: 999px; white-space: nowrap; letter-spacing: 0.1px; }
+.pill::before { content: ""; width: 7px; height: 7px; border-radius: 999px; background: currentColor; }
+.pill.ok { background: var(--mint); color: var(--forest); }
+.pill.no { background: var(--redbg); color: var(--red); }
+.pill.wait { background: #ECE5D6; color: var(--soft); }
+.pill.info { background: #E3EEE7; color: var(--green); }
 
 /* Timeline */
 .timeline { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--s3); }
@@ -278,3 +280,26 @@ button.stat-card:disabled { cursor: default; }
 .table-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
 .pager { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 14px; }
 .chip:disabled { opacity: 0.45; cursor: not-allowed; }
+
+/* Kebab menu */
+.kebab-wrap { position: relative; display: inline-block; }
+.kebab { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 10px; border: 2px solid transparent; background: transparent; cursor: pointer; color: var(--ink); }
+.kebab:hover, .kebab[aria-expanded="true"] { border-color: var(--ink); background: var(--paper); }
+.kebab svg { stroke-width: 3.5; }
+.menu { position: absolute; right: 0; top: 40px; z-index: 20; min-width: 190px; background: var(--paper); border: 2px solid var(--ink); border-radius: 14px; box-shadow: var(--shadow-sm); padding: 6px; display: grid; }
+.menu a, .menu button { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 9px; font: 600 14px var(--body); color: var(--ink); text-decoration: none; background: none; border: 0; cursor: pointer; text-align: left; }
+.menu a:hover, .menu button:hover { background: var(--mint); }
+.menu .danger { color: var(--red); }
+
+/* Filter panel */
+.filter-btn { display: inline-flex; align-items: center; gap: 8px; }
+.filter-count { background: var(--ink); color: var(--cream); border-radius: 999px; font: 700 11px var(--mono); padding: 2px 7px; }
+.filter-panel { border: 2px solid var(--ink); border-radius: 16px; background: var(--cream); padding: 16px; margin-bottom: 14px; }
+.filter-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+@media (max-width: 900px) { .filter-grid { grid-template-columns: repeat(2, 1fr); } }
+.filter-grid .field label { font-size: 13px; }
+.filter-grid input, .filter-grid select { min-height: 40px; padding: 8px 10px; font-size: 14px; }
+.filter-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 14px; }
+.active-filters { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+.af { font: 600 12px var(--body); background: var(--mint); color: var(--forest); border-radius: 999px; padding: 4px 10px; }
+.tag-time { color: var(--muted); font-weight: 500; letter-spacing: 0.5px; text-transform: none; }

@@ -4,6 +4,7 @@ import { Fragment, useCallback, useEffect, useState } from "react";
 import { Icon } from "@/components/Icon";
 import { statusPill } from "@/components/Timeline";
 import { CASE_FILTERS } from "@/lib/filters";
+import { when } from "@/lib/time";
 
 type Stats = {
   payments: number;
@@ -22,18 +23,24 @@ type Overview = {
   payments: { ref: string; mode: string; name: string; email: string; amount: number; status: string; created_at: string }[];
 };
 type CaseRow = { id: string; ref: string; payment_ref: string; email: string; status: string; amount: number | null; reason: string; created_at: string };
-type CasePage = { filter: string; page: number; pages: number; total: number; items: CaseRow[] };
+type CasePage = { page: number; pages: number; total: number; items: CaseRow[] };
 
 const fmt = (n: number) => "₦" + n.toLocaleString("en-NG");
-const time = (s: string) =>
-  new Date(s).toLocaleString("en-NG", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+const time = (s: string) => when(s);
+
+type Filters = { status: string; payment: string; case: string; email: string; min: string; max: string; from: string; to: string; mode: string };
+const EMPTY: Filters = { status: "all", payment: "", case: "", email: "", min: "", max: "", from: "", to: "", mode: "" };
+const LABELS: Record<keyof Filters, string> = { status: "Status", payment: "Payment", case: "Case", email: "Email", min: "Min ₦", max: "Max ₦", from: "From", to: "To", mode: "Mode" };
 const pct = (a: number, b: number) => (b > 0 ? Math.round((a / b) * 100) : 0);
 const ERR = { error: "Something went wrong on our side. Try again in a moment." };
 
 export default function Admin() {
   const [data, setData] = useState<Overview | null>(null);
   const [cases, setCases] = useState<CasePage | null>(null);
-  const [filter, setFilter] = useState("all");
+  const [applied, setApplied] = useState<Filters>(EMPTY);
+  const [draft, setDraft] = useState<Filters>(EMPTY);
+  const [showFilters, setShowFilters] = useState(false);
+  const [menuId, setMenuId] = useState<string | null>(null);
   const [page, setPage] = useState(1);
   const [needLogin, setNeedLogin] = useState(false);
   const [pass, setPass] = useState("");
@@ -46,7 +53,7 @@ export default function Admin() {
   const load = useCallback(async () => {
     const [o, c] = await Promise.all([
       fetch("/api/admin/overview", { cache: "no-store" }),
-      fetch(`/api/admin/cases?filter=${filter}&page=${page}`, { cache: "no-store" })
+      fetch(`/api/admin/cases?${new URLSearchParams({ ...Object.fromEntries(Object.entries(applied).filter(([, v]) => v !== "" && v !== "all")), page: String(page) })}`, { cache: "no-store" })
     ]);
     if (o.status === 401 || c.status === 401) {
       setNeedLogin(true);
@@ -61,13 +68,27 @@ export default function Admin() {
         if (j.page > j.pages) setPage(j.pages);
       }
     }
-  }, [filter, page]);
+  }, [applied, page]);
 
   useEffect(() => {
     load();
     const t = setInterval(load, 5000);
     return () => clearInterval(t);
   }, [load]);
+
+  useEffect(() => {
+    if (!menuId) return;
+    const close = (e: MouseEvent) => {
+      if (!(e.target as HTMLElement).closest(".kebab-wrap")) setMenuId(null);
+    };
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && setMenuId(null);
+    document.addEventListener("click", close);
+    document.addEventListener("keydown", esc);
+    return () => {
+      document.removeEventListener("click", close);
+      document.removeEventListener("keydown", esc);
+    };
+  }, [menuId]);
 
   async function login(e: React.FormEvent) {
     e.preventDefault();
@@ -116,11 +137,15 @@ export default function Admin() {
     load();
   }
 
-  function pickFilter(f: string) {
-    setFilter(f);
+  function applyFilters(next: Filters) {
+    setApplied(next);
+    setDraft(next);
     setPage(1);
     setOpenId(null);
+    setMenuId(null);
   }
+  const pickFilter = (status: string) => applyFilters({ ...EMPTY, status });
+  const activeCount = (Object.keys(EMPTY) as (keyof Filters)[]).filter((k) => applied[k] !== EMPTY[k]).length;
 
   if (needLogin)
     return (
@@ -196,17 +221,84 @@ export default function Admin() {
       <div className="card">
         <div className="table-head">
           <h2 style={{ fontSize: 24 }}>Refund cases</h2>
-          <div className="chips" role="group" aria-label="Filter by status">
-            {Object.entries(CASE_FILTERS).map(([k, f]) => (
-              <button key={k} type="button" className="chip" aria-pressed={filter === k} onClick={() => pickFilter(k)}>
-                {f.label}
-              </button>
-            ))}
-          </div>
+          <button type="button" className="btn ghost sm filter-btn" aria-expanded={showFilters} onClick={() => setShowFilters(!showFilters)}>
+            <Icon name="filter" size={16} /> Filters {activeCount > 0 && <span className="filter-count">{activeCount}</span>}
+          </button>
         </div>
+        {showFilters && (
+          <form
+            className="filter-panel"
+            onSubmit={(e) => {
+              e.preventDefault();
+              applyFilters(draft);
+            }}
+          >
+            <div className="filter-grid">
+              <div className="field">
+                <label htmlFor="f-status">Status</label>
+                <select id="f-status" value={draft.status} onChange={(e) => setDraft({ ...draft, status: e.target.value })}>
+                  {Object.entries(CASE_FILTERS).map(([k, f]) => (
+                    <option key={k} value={k}>{f.label}</option>
+                  ))}
+                </select>
+              </div>
+              <div className="field">
+                <label htmlFor="f-payment">Payment reference</label>
+                <input id="f-payment" placeholder="MK-7Q4ZPA" value={draft.payment} onChange={(e) => setDraft({ ...draft, payment: e.target.value.toUpperCase() })} />
+              </div>
+              <div className="field">
+                <label htmlFor="f-case">Case reference</label>
+                <input id="f-case" placeholder="RF-KRWQ86" value={draft.case} onChange={(e) => setDraft({ ...draft, case: e.target.value.toUpperCase() })} />
+              </div>
+              <div className="field">
+                <label htmlFor="f-email">Email contains</label>
+                <input id="f-email" placeholder="gmail.com" value={draft.email} onChange={(e) => setDraft({ ...draft, email: e.target.value })} />
+              </div>
+              <div className="field">
+                <label htmlFor="f-min">Amount from (₦)</label>
+                <input id="f-min" inputMode="numeric" value={draft.min} onChange={(e) => setDraft({ ...draft, min: e.target.value.replace(/\D/g, "") })} />
+              </div>
+              <div className="field">
+                <label htmlFor="f-max">Amount to (₦)</label>
+                <input id="f-max" inputMode="numeric" value={draft.max} onChange={(e) => setDraft({ ...draft, max: e.target.value.replace(/\D/g, "") })} />
+              </div>
+              <div className="field">
+                <label htmlFor="f-from">From date</label>
+                <input id="f-from" type="date" value={draft.from} onChange={(e) => setDraft({ ...draft, from: e.target.value })} />
+              </div>
+              <div className="field">
+                <label htmlFor="f-to">To date</label>
+                <input id="f-to" type="date" value={draft.to} onChange={(e) => setDraft({ ...draft, to: e.target.value })} />
+              </div>
+              <div className="field">
+                <label htmlFor="f-mode">Mode</label>
+                <select id="f-mode" value={draft.mode} onChange={(e) => setDraft({ ...draft, mode: e.target.value })}>
+                  <option value="">Any</option>
+                  <option value="sandbox">Sandbox</option>
+                  <option value="live">Live</option>
+                </select>
+              </div>
+            </div>
+            <div className="filter-actions">
+              <button type="button" className="btn ghost sm" onClick={() => applyFilters(EMPTY)}>Clear all</button>
+              <button type="submit" className="btn sm">Apply filters</button>
+            </div>
+          </form>
+        )}
+        {activeCount > 0 && (
+          <div className="active-filters">
+            {(Object.keys(EMPTY) as (keyof Filters)[])
+              .filter((k) => applied[k] !== EMPTY[k])
+              .map((k) => (
+                <span className="af" key={k}>
+                  {LABELS[k]}: {k === "status" ? CASE_FILTERS[applied.status].label : applied[k]}
+                </span>
+              ))}
+          </div>
+        )}
         <div className="scroll-x">
           <table className="table">
-            <thead><tr><th>Time</th><th>Case</th><th>Payment</th><th>Amount</th><th>From</th><th>Status</th></tr></thead>
+            <thead><tr><th>Time</th><th>Case</th><th>Payment</th><th>Amount</th><th>From</th><th>Status</th><th aria-label="Actions"></th></tr></thead>
             <tbody>
               {(cases?.items ?? []).map((c) => {
                 const p = statusPill(c.status);
@@ -220,30 +312,59 @@ export default function Admin() {
                       <td>{c.payment_ref}</td>
                       <td>{c.amount ? fmt(c.amount) : "None"}</td>
                       <td>{c.email}</td>
-                      <td>
-                        <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-                          <span className={`pill ${p.cls}`}>{p.label}</span>
-                          {needs && (
-                            <button
-                              type="button"
-                              className="chip"
-                              aria-expanded={open}
-                              onClick={() => {
-                                setOpenId(open ? null : c.id);
-                                setNote("");
-                                setReviewMsg(null);
-                              }}
-                            >
-                              {open ? "Close" : "Review"}
-                            </button>
+                      <td><span className={`pill ${p.cls}`}>{p.label}</span></td>
+                      <td style={{ textAlign: "right" }}>
+                        <div className="kebab-wrap">
+                          <button
+                            type="button"
+                            className="kebab"
+                            aria-label={`Actions for ${c.ref}`}
+                            aria-haspopup="menu"
+                            aria-expanded={menuId === c.id}
+                            onClick={() => setMenuId(menuId === c.id ? null : c.id)}
+                          >
+                            <Icon name="more" size={18} />
+                          </button>
+                          {menuId === c.id && (
+                            <div className="menu" role="menu">
+                              <Link role="menuitem" href={`/case/${c.id}`} target="_blank"><Icon name="eye" size={16} /> View case</Link>
+                              {needs && (
+                                <button
+                                  role="menuitem"
+                                  type="button"
+                                  onClick={() => {
+                                    setOpenId(c.id);
+                                    setNote("");
+                                    setReviewMsg(null);
+                                    setMenuId(null);
+                                  }}
+                                >
+                                  <Icon name="scale" size={16} /> Review
+                                </button>
+                              )}
+                              <button
+                                role="menuitem"
+                                type="button"
+                                onClick={() => {
+                                  navigator.clipboard?.writeText(c.ref).catch(() => {});
+                                  setMenuId(null);
+                                }}
+                              >
+                                <Icon name="copy" size={16} /> Copy case reference
+                              </button>
+                            </div>
                           )}
                         </div>
                       </td>
                     </tr>
                     {open && (
                       <tr>
-                        <td colSpan={6} style={{ background: "var(--cream)" }}>
+                        <td colSpan={7} style={{ background: "var(--cream)" }}>
                           <div className="stack" style={{ padding: 8 }}>
+                            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                              <b>Review {c.ref}</b>
+                              <button type="button" className="chip" onClick={() => setOpenId(null)}>Close</button>
+                            </div>
                             <p className="small">Reason from the customer: <b>{c.reason}</b></p>
                             <div className="field">
                               <label htmlFor={`note-${c.id}`}>Message to the customer</label>
@@ -272,7 +393,7 @@ export default function Admin() {
                 );
               })}
               {cases && cases.items.length === 0 && (
-                <tr><td colSpan={6}>{filter === "all" ? "No refund requests yet." : "No cases match this filter."}</td></tr>
+                <tr><td colSpan={7}>{activeCount === 0 ? "No refund requests yet." : "No cases match these filters."}</td></tr>
               )}
             </tbody>
           </table>

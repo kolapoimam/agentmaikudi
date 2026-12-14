@@ -2,6 +2,7 @@
 import { Resend } from "resend";
 import { config, type Mode } from "./config";
 import { firstName, naira } from "./format";
+import { when } from "./time";
 
 export type EmailKind = "code" | "cancelled" | "receipt" | "request_received" | "approved" | "rejected" | "refund_sent" | "refund_failed";
 
@@ -147,6 +148,7 @@ export function render(i: EmailInput): { subject: string; html: string; text: st
   if (i.amount > 0) rows.push(["Amount", naira(i.amount)]);
   rows.push(["Payment reference", i.paymentRef]);
   if (i.caseRef) rows.push(["Refund request", i.caseRef]);
+  rows.push(["Date", when(new Date(), true)]);
   const details = rows
     .map(
       ([k, v], n) =>

@@ -1,4 +1,5 @@
 import { Icon, type IconName } from "./Icon";
+import { clock } from "@/lib/time";
 
 export type StepView = { id: number; kind: string; title: string; detail: string | null; at: string };
 
@@ -39,7 +40,7 @@ export function Timeline({ steps, working, compact }: { steps: StepView[]; worki
           <li key={s.id} className={`k-${s.kind}`}>
             <span className="dot"><Icon name={k.icon} /></span>
             <div>
-              <span className="tag">{k.tag}</span>
+              <span className="tag">{k.tag} <span className="tag-time">· {clock(s.at)}</span></span>
               <p className="t">{s.title}</p>
               {s.detail && (compact && s.kind === "check" && /^(Pass|Fail) ·/.test(s.detail) ? <RuleChips detail={s.detail} /> : <p className="d">{s.detail}</p>)}
             </div>

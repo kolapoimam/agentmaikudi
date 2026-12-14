@@ -63,6 +63,18 @@ export interface Step {
   created_at: string;
 }
 
+export interface CaseQuery {
+  statuses?: string[] | null;
+  paymentRef?: string;
+  caseRef?: string;
+  email?: string;
+  minAmount?: number;
+  maxAmount?: number;
+  from?: string; // ISO
+  to?: string; // ISO
+  mode?: Mode;
+}
+
 export interface Settings {
   mode: Mode;
   paused: boolean;
@@ -85,7 +97,7 @@ export interface Store {
   addStep(caseId: string, kind: StepKind, title: string, detail?: string | null): Promise<void>;
   listSteps(caseId: string): Promise<Step[]>;
   recentCases(limit: number): Promise<RefundCase[]>;
-  listCases(statuses: string[] | null, offset: number, limit: number): Promise<{ items: RefundCase[]; total: number }>;
+  listCases(q: CaseQuery, offset: number, limit: number): Promise<{ items: RefundCase[]; total: number }>;
   caseStatuses(): Promise<{ status: string; amount: number | null }[]>;
   paymentStatuses(): Promise<{ status: string; amount: number }[]>;
   recentPayments(limit: number): Promise<Payment[]>;
@@ -222,9 +234,17 @@ class SupabaseStore implements Store {
     return (data ?? []).map((r) => normCase(r as RefundCase));
   }
 
-  async listCases(statuses: string[] | null, offset: number, limit: number) {
+  async listCases(f: CaseQuery, offset: number, limit: number) {
     let q = this.sb.from("cases").select("*", { count: "exact" }).order("created_at", { ascending: false });
-    if (statuses) q = q.in("status", statuses);
+    if (f.statuses) q = q.in("status", f.statuses);
+    if (f.paymentRef) q = q.ilike("payment_ref", `%${f.paymentRef}%`);
+    if (f.caseRef) q = q.ilike("ref", `%${f.caseRef}%`);
+    if (f.email) q = q.ilike("email", `%${f.email}%`);
+    if (f.minAmount !== undefined) q = q.gte("amount", f.minAmount);
+    if (f.maxAmount !== undefined) q = q.lte("amount", f.maxAmount);
+    if (f.from) q = q.gte("created_at", f.from);
+    if (f.to) q = q.lte("created_at", f.to);
+    if (f.mode) q = q.eq("mode", f.mode);
     const { data, error, count } = await q.range(offset, offset + limit - 1);
     if (error) throw new Error(error.message);
     return { items: (data ?? []).map((r) => normCase(r as RefundCase)), total: count ?? 0 };
@@ -361,8 +381,22 @@ class MemoryStore implements Store {
   async recentPayments(limit: number) {
     return [...this.m.payments].reverse().slice(0, limit);
   }
-  async listCases(statuses: string[] | null, offset: number, limit: number) {
-    const all = [...this.m.cases].reverse().filter((c) => !statuses || statuses.includes(c.status));
+  async listCases(f: CaseQuery, offset: number, limit: number) {
+    const has = (v: string, part?: string) => !part || v.toLowerCase().includes(part.toLowerCase());
+    const all = [...this.m.cases]
+      .reverse()
+      .filter(
+        (c) =>
+          (!f.statuses || f.statuses.includes(c.status)) &&
+          has(c.payment_ref, f.paymentRef) &&
+          has(c.ref, f.caseRef) &&
+          has(c.email, f.email) &&
+          (f.minAmount === undefined || (c.amount ?? 0) >= f.minAmount) &&
+          (f.maxAmount === undefined || (c.amount ?? 0) <= f.maxAmount) &&
+          (!f.from || c.created_at >= f.from) &&
+          (!f.to || c.created_at <= f.to) &&
+          (!f.mode || c.mode === f.mode)
+      );
     return { items: all.slice(offset, offset + limit), total: all.length };
   }
   async caseStatuses() {

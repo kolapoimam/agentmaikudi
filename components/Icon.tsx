@@ -14,7 +14,10 @@ const paths: Record<string, string> = {
   lock: "M6 11h12v10H6zM8 11V7a4 4 0 0 1 8 0v4",
   live: "M12 12h.01M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7M5.6 5.6a9 9 0 0 0 0 12.8M18.4 5.6a9 9 0 0 1 0 12.8",
   x: "M18 6 6 18M6 6l12 12",
-  pause: "M8 5v14M16 5v14"
+  pause: "M8 5v14M16 5v14",
+  more: "M12 5h.01M12 12h.01M12 19h.01",
+  filter: "M3 5h18M6 12h12M10 19h4",
+  eye: "M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Zm10 3a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z"
 };
 
 export type IconName = keyof typeof paths;

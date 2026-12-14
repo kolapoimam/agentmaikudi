@@ -4,6 +4,7 @@ import { use } from "react";
 import { Icon } from "@/components/Icon";
 import { FINAL, statusPill, Timeline, type StepView } from "@/components/Timeline";
 import { usePoll } from "@/components/usePoll";
+import { when } from "@/lib/time";
 
 type CaseView = {
   case: {
@@ -15,6 +16,7 @@ type CaseView = {
     explanation: string | null;
     amount: number | null;
     reason: string;
+    created_at: string;
   };
   steps: StepView[];
 };
@@ -41,7 +43,7 @@ export default function CasePage({ params }: { params: Promise<{ id: string }> }
     <div className="narrow stack">
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12, flexWrap: "wrap" }}>
         <div>
-          <p className="small">Refund request {c.ref}</p>
+          <p className="small">Refund request {c.ref} · {when(c.created_at)}</p>
           <h1 style={{ fontSize: 34, marginTop: 4 }}>
             {c.amount ? fmt(c.amount) : "Refund"} for <span style={{ whiteSpace: "nowrap" }}>{c.payment_ref}</span>
           </h1>

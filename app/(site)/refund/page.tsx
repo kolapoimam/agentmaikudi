@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { Icon } from "@/components/Icon";
+import { checks, useValidate } from "@/components/useValidate";
 
 const REASONS = ["I changed my mind", "I paid twice", "I paid the wrong amount", "The service wasn’t delivered"];
 
@@ -10,6 +11,10 @@ export default function RefundPage() {
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const emailV = useValidate(email, checks.email);
+  const refV = useValidate(ref, checks.paymentRef);
+  const reasonV = useValidate(reason, checks.reason, 800);
+  const allValid = emailV.valid && refV.valid && reasonV.valid;
 
   useEffect(() => {
     const r = new URLSearchParams(window.location.search).get("ref");
@@ -19,6 +24,12 @@ export default function RefundPage() {
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
+    if (!allValid) {
+      emailV.touch();
+      refV.touch();
+      reasonV.touch();
+      return;
+    }
     setBusy(true);
     try {
       const res = await fetch("/api/refund", {
@@ -44,7 +55,8 @@ export default function RefundPage() {
       <form className="card stack" onSubmit={submit} noValidate>
         <div className="field">
           <label htmlFor="email">Email you paid with</label>
-          <input id="email" type="email" inputMode="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+          <input id="email" type="email" inputMode="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value.trim())} onBlur={emailV.onBlur} aria-invalid={!!emailV.error} aria-describedby="email-msg" required />
+          {emailV.error && <span id="email-msg" className="field-err">{emailV.error}</span>}
         </div>
         <div className="field">
           <label htmlFor="ref">Payment reference</label>
@@ -56,13 +68,17 @@ export default function RefundPage() {
             autoCapitalize="characters"
             spellCheck={false}
             style={{ fontFamily: "var(--mono)", letterSpacing: 1 }}
+            onBlur={refV.onBlur}
+            aria-invalid={!!refV.error}
+            aria-describedby="ref-msg"
             required
           />
-          <span className="hint">It’s in your receipt email.</span>
+          {refV.error ? <span id="ref-msg" className="field-err">{refV.error}</span> : <span id="ref-msg" className="hint">It’s in your receipt email.</span>}
         </div>
         <div className="field">
           <label htmlFor="reason">Why do you want a refund?</label>
-          <textarea id="reason" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} required />
+          <textarea id="reason" value={reason} onChange={(e) => setReason(e.target.value)} onBlur={reasonV.onBlur} aria-invalid={!!reasonV.error} aria-describedby="reason-msg" maxLength={500} required />
+          {reasonV.error && <span id="reason-msg" className="field-err">{reasonV.error}</span>}
           <div className="chips" role="group" aria-label="Common reasons">
             {REASONS.map((r) => (
               <button type="button" className="chip" key={r} aria-pressed={reason === r} onClick={() => setReason(r)}>
