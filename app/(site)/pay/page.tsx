@@ -53,9 +53,6 @@ export default function PayPage() {
       {cancelled && (
         <div className="notice" role="status"><Icon name="alert" /> <p>You left the payment page. Nothing was charged.</p></div>
       )}
-      {status?.mode === "sandbox" && (
-        <div className="notice"><Icon name="lock" /><p><b>Test mode.</b> No real money moves. Use any card number, such as 4242 4242 4242 4242.</p></div>
-      )}
       {status?.mode === "live" && (
         <div className="notice"><Icon name="alert" /><p><b>Live.</b> This charges your card for real. Refunds take 5 to 7 working days to reach your bank.</p></div>
       )}
