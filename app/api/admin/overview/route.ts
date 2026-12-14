@@ -1,28 +1,38 @@
 import { isAdmin } from "@/lib/auth";
-import { config } from "@/lib/config";
 import { db } from "@/lib/db";
 import { maskEmail } from "@/lib/format";
 import { fail, json, safe } from "@/lib/http";
 
 export const dynamic = "force-dynamic";
 
+const PAID = ["paid", "refund_processing", "refunded", "refund_failed"];
+
 export const GET = safe(async function handler() {
   if (!(await isAdmin())) return fail("Sign in first.", 401);
   const store = db();
-  const [settings, cases, pays] = await Promise.all([store.getSettings(), store.recentCases(30), store.recentPayments(30)]);
+  const [settings, cases, pays, latest] = await Promise.all([
+    store.getSettings(),
+    store.caseStatuses(),
+    store.paymentStatuses(),
+    store.recentPayments(10)
+  ]);
+  const paid = pays.filter((p) => PAID.includes(p.status));
+  const count = (list: string[]) => cases.filter((c) => list.includes(c.status)).length;
+  const refunded = cases.filter((c) => c.status === "refunded");
   return json({
     settings,
-    setup: {
-      sandboxKey: !!config.apiKey("sandbox"),
-      liveKey: !!config.apiKey("live"),
-      sandboxWebhook: !!config.webhookSecret("sandbox"),
-      liveWebhook: !!config.webhookSecret("live"),
-      model: config.modelAvailable(),
-      email: !config.mockEmail(),
-      database: !!config.supabaseUrl()
+    stats: {
+      payments: paid.length,
+      collected: paid.reduce((n, p) => n + p.amount, 0),
+      requests: cases.length,
+      refunded: refunded.length,
+      refundedAmount: refunded.reduce((n, c) => n + (c.amount ?? 0), 0),
+      rejected: count(["rejected"]),
+      needs: count(["refund_failed", "error"]),
+      progress: count(["verifying", "received", "working", "refund_processing"]),
+      closed: count(["cancelled", "expired"])
     },
-    cases: cases.map(({ otp_hash: _h, ...c }) => ({ ...c, email: maskEmail(c.email) })),
-    payments: pays.map((p) => ({
+    payments: latest.map((p) => ({
       ref: p.ref,
       mode: p.mode,
       name: p.name,

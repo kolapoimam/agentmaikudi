@@ -85,6 +85,9 @@ export interface Store {
   addStep(caseId: string, kind: StepKind, title: string, detail?: string | null): Promise<void>;
   listSteps(caseId: string): Promise<Step[]>;
   recentCases(limit: number): Promise<RefundCase[]>;
+  listCases(statuses: string[] | null, offset: number, limit: number): Promise<{ items: RefundCase[]; total: number }>;
+  caseStatuses(): Promise<{ status: string; amount: number | null }[]>;
+  paymentStatuses(): Promise<{ status: string; amount: number }[]>;
   recentPayments(limit: number): Promise<Payment[]>;
   firstTimeEvent(eventId: string): Promise<boolean>;
 }
@@ -219,6 +222,26 @@ class SupabaseStore implements Store {
     return (data ?? []).map((r) => normCase(r as RefundCase));
   }
 
+  async listCases(statuses: string[] | null, offset: number, limit: number) {
+    let q = this.sb.from("cases").select("*", { count: "exact" }).order("created_at", { ascending: false });
+    if (statuses) q = q.in("status", statuses);
+    const { data, error, count } = await q.range(offset, offset + limit - 1);
+    if (error) throw new Error(error.message);
+    return { items: (data ?? []).map((r) => normCase(r as RefundCase)), total: count ?? 0 };
+  }
+
+  async caseStatuses() {
+    const { data, error } = await this.sb.from("cases").select("status, amount").limit(5000);
+    if (error) throw new Error(error.message);
+    return (data ?? []).map((r) => ({ status: r.status as string, amount: r.amount === null ? null : Number(r.amount) }));
+  }
+
+  async paymentStatuses() {
+    const { data, error } = await this.sb.from("payments").select("status, amount").limit(5000);
+    if (error) throw new Error(error.message);
+    return (data ?? []).map((r) => ({ status: r.status as string, amount: Number(r.amount) }));
+  }
+
   async recentPayments(limit: number) {
     const { data, error } = await this.sb
       .from("payments")
@@ -337,6 +360,16 @@ class MemoryStore implements Store {
   }
   async recentPayments(limit: number) {
     return [...this.m.payments].reverse().slice(0, limit);
+  }
+  async listCases(statuses: string[] | null, offset: number, limit: number) {
+    const all = [...this.m.cases].reverse().filter((c) => !statuses || statuses.includes(c.status));
+    return { items: all.slice(offset, offset + limit), total: all.length };
+  }
+  async caseStatuses() {
+    return this.m.cases.map((c) => ({ status: c.status, amount: c.amount }));
+  }
+  async paymentStatuses() {
+    return this.m.payments.map((p) => ({ status: p.status, amount: p.amount }));
   }
   async firstTimeEvent(id: string) {
     if (this.m.events.has(id)) return false;
