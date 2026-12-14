@@ -4,7 +4,7 @@ import { getVercelOidcToken } from "@vercel/oidc";
 import { config } from "./config";
 import { db, type Payment, type RefundCase } from "./db";
 import { sendEmail } from "./email";
-import { caseUrl, markRefundDone } from "./events";
+import { caseUrl } from "./events";
 import { naira } from "./format";
 import { payments, PaymentsError, type ChargeState } from "./payments";
 import { checkRules, RULES_SUMMARY, type RuleCheck } from "./rules";
@@ -211,14 +211,6 @@ async function approve(ctx: Ctx, explanation: string): Promise<Record<string, un
   });
   await store.addStep(ctx.c.id, "email", mail.ok ? "Emailed the customer" : "Email did not send", mail.ok ? "Refund approved" : mail.error ?? null);
 
-  if (config.mockProvider()) {
-    // Local runs only: pretend the payment network confirms the refund a few seconds later.
-    const ref = p.ref;
-    setTimeout(async () => {
-      const fresh = await db().getPaymentByRef(ref);
-      if (fresh && fresh.status === "refund_processing") await markRefundDone(fresh, "success");
-    }, Number(process.env.MOCK_REFUND_DELAY_MS ?? 4000));
-  }
   ctx.finished = true;
   return { ok: true, status: "refund_processing" };
 }

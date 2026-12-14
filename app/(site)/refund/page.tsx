@@ -28,7 +28,7 @@ export default function RefundPage() {
       });
       const j = await res.json();
       if (!res.ok) throw new Error(j.error ?? "Something went wrong");
-      window.location.href = `/case/${j.id}`;
+      window.location.href = `/refund/verify?case=${j.id}`;
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong");
       setBusy(false);
@@ -39,7 +39,7 @@ export default function RefundPage() {
     <div className="narrow stack">
       <div>
         <h1 style={{ fontSize: 40 }}>Request a refund</h1>
-        <p className="lead" style={{ marginTop: 10 }}>Mai Kudi checks your request against the refund rules and replies in under two minutes.</p>
+        <p className="lead" style={{ marginTop: 10 }}>We’ll email you a 6 digit code to confirm it’s you. Then Mai Kudi checks your request and replies in under two minutes.</p>
       </div>
       <form className="card stack" onSubmit={submit} noValidate>
         <div className="field">
@@ -74,7 +74,7 @@ export default function RefundPage() {
         {error && <div className="notice err" role="alert"><Icon name="alert" /><p>{error}</p></div>}
         <button className="btn block" type="submit" disabled={busy}>
           {busy ? <span className="spin" aria-hidden="true" /> : <Icon name="refund" />}
-          {busy ? "Sending to Mai Kudi" : "Send to Mai Kudi"}
+          {busy ? "Sending your code" : "Continue"}
         </button>
       </form>
     </div>

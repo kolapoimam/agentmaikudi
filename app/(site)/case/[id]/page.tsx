@@ -49,6 +49,20 @@ export default function CasePage({ params }: { params: Promise<{ id: string }> }
         <span className={`pill ${pill.cls}`}>{pill.label}</span>
       </div>
 
+      {c.status === "verifying" && (
+        <div className="notice">
+          <Icon name="mail" />
+          <p>
+            Waiting for the 6 digit code from the customer’s email. <Link href={`/refund/verify?case=${id}`}>Enter the code</Link>
+          </p>
+        </div>
+      )}
+      {c.status === "expired" && (
+        <div className="decision no">
+          <h2>Request closed</h2>
+          <p>The code wasn’t confirmed, so nothing was refunded. Start a new request to try again.</p>
+        </div>
+      )}
       {c.decision === "approve" && (
         <div className="decision ok">
           <h2>{c.status === "refunded" ? "Refund sent" : "Approved, refund on its way"}</h2>
@@ -65,7 +79,7 @@ export default function CasePage({ params }: { params: Promise<{ id: string }> }
       <div className="card">
         <Timeline
           steps={data.steps}
-          working={working ? "Mai Kudi is working" : c.status === "refund_processing" ? "Waiting for the refund to complete" : false}
+          working={c.status === "verifying" ? "Waiting for the customer’s code" : working ? "Mai Kudi is working" : c.status === "refund_processing" ? "Waiting for the refund to complete" : false}
         />
       </div>
 

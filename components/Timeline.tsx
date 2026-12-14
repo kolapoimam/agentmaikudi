@@ -41,7 +41,7 @@ export function Timeline({ steps, working, compact }: { steps: StepView[]; worki
             <div>
               <span className="tag">{k.tag}</span>
               <p className="t">{s.title}</p>
-              {s.detail && (compact && s.kind === "check" ? <RuleChips detail={s.detail} /> : <p className="d">{s.detail}</p>)}
+              {s.detail && (compact && s.kind === "check" && /^(Pass|Fail) ·/.test(s.detail) ? <RuleChips detail={s.detail} /> : <p className="d">{s.detail}</p>)}
             </div>
           </li>
         );
@@ -56,10 +56,14 @@ export function Timeline({ steps, working, compact }: { steps: StepView[]; worki
   );
 }
 
-export const FINAL = ["refunded", "rejected", "refund_failed", "error"];
+export const FINAL = ["refunded", "rejected", "refund_failed", "error", "expired"];
 
 export function statusPill(status: string): { cls: string; label: string } {
   switch (status) {
+    case "verifying":
+      return { cls: "wait", label: "Waiting for code" };
+    case "expired":
+      return { cls: "no", label: "Code expired" };
     case "received":
     case "working":
       return { cls: "wait", label: "Reviewing" };

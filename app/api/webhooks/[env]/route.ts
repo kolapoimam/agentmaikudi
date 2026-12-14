@@ -17,9 +17,11 @@ export async function POST(req: Request, ctx: { params: Promise<{ env: string }>
   let event: { id: string; type: string; data: Record<string, unknown> };
   try {
     event = webhooks.constructEvent(raw, req.headers, secret);
-  } catch {
+  } catch (e) {
+    console.error("webhook rejected", mode, e instanceof Error ? e.message : e);
     return new Response("Invalid signature", { status: 400 });
   }
+  console.log("webhook received", mode, event.type);
 
   try {
     // Handlers are safe to repeat, so record the event only after it worked. A failure returns 500 and gets retried.

@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { refreshRefund } from "@/lib/events";
 import { maskEmail } from "@/lib/format";
 import { json } from "@/lib/http";
 
@@ -6,6 +7,11 @@ export const dynamic = "force-dynamic";
 
 export async function GET() {
   const store = db();
+  const pending = (await store.recentCases(8)).filter((c) => c.status === "refund_processing").slice(0, 3);
+  for (const c of pending) {
+    const p = await store.getPaymentByRef(c.payment_ref);
+    if (p) await refreshRefund(p);
+  }
   const [settings, cases, pays] = await Promise.all([store.getSettings(), store.recentCases(8), store.recentPayments(12)]);
   const withSteps = await Promise.all(
     cases.map(async (c) => ({

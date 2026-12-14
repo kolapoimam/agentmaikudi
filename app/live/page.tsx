@@ -1,6 +1,7 @@
 "use client";
 import { Footer } from "@/components/Footer";
 import { FINAL, statusPill, Timeline, type StepView } from "@/components/Timeline";
+import { useState } from "react";
 import { usePoll } from "@/components/usePoll";
 
 type LiveCase = {
@@ -25,7 +26,9 @@ const fmt = (n: number) => "₦" + n.toLocaleString("en-NG");
 
 export default function LiveBoard() {
   const { data } = usePoll<Live>("/api/live", 1500);
-  const current = data?.cases[0];
+  const [picked, setPicked] = useState<string | null>(null);
+  const current = (picked && data?.cases.find((c) => c.id === picked)) || data?.cases[0];
+  const showingLatest = !picked || current?.id === data?.cases[0]?.id;
   const host = typeof window !== "undefined" ? window.location.host : "";
 
   return (
@@ -52,7 +55,15 @@ export default function LiveBoard() {
             <>
               <div style={{ display: "flex", justifyContent: "space-between", gap: 16, alignItems: "flex-start", marginBottom: 20 }}>
                 <div>
-                  <p className="small">Case {current.ref} · {current.email}</p>
+                  <p className="small">
+                    {showingLatest ? "Latest case" : "Earlier case"} · {current.ref} · {current.email}
+                    {!showingLatest && (
+                      <>
+                        {" · "}
+                        <button type="button" className="linkish" onClick={() => setPicked(null)}>Back to latest</button>
+                      </>
+                    )}
+                  </p>
                   <h2 style={{ fontSize: 36, marginTop: 4 }}>
                     {current.amount ? fmt(current.amount) : "Refund"} for {current.payment_ref}
                   </h2>
@@ -66,7 +77,9 @@ export default function LiveBoard() {
                 working={
                   FINAL.includes(current.status)
                     ? false
-                    : current.status === "refund_processing"
+                    : current.status === "verifying"
+                      ? "Waiting for the customer’s code"
+                      : current.status === "refund_processing"
                       ? "Waiting for the refund to complete"
                       : "Mai Kudi is working"
                 }
@@ -84,16 +97,22 @@ export default function LiveBoard() {
           <div className="card">
             <h2 style={{ fontSize: 24, marginBottom: 14 }}>Recent cases</h2>
             <div className="feed">
-              {(data?.cases ?? []).slice(0, 5).map((c) => {
+              {(data?.cases ?? []).slice(0, 8).map((c) => {
                 const p = statusPill(c.status);
                 return (
-                  <div className="feed-row" key={c.id}>
+                  <button
+                    type="button"
+                    className={`feed-row feed-btn${current?.id === c.id ? " on" : ""}`}
+                    key={c.id}
+                    onClick={() => setPicked(c.id)}
+                    aria-pressed={current?.id === c.id}
+                  >
                     <div>
                       <strong>{c.amount ? fmt(c.amount) : c.payment_ref}</strong>
                       <p className="small">{c.ref}</p>
                     </div>
                     <span className={`pill ${p.cls}`}>{p.label}</span>
-                  </div>
+                  </button>
                 );
               })}
               {data && data.cases.length === 0 && <p className="small">No refund requests yet.</p>}

@@ -74,6 +74,11 @@ async function call<T>(mode: Mode, method: "GET" | "POST", path: string, body?: 
 /* ---------------- Real API ---------------- */
 
 const real = {
+  async getRefund(mode: Mode, refundId: string): Promise<{ status: string }> {
+    const r = await call<{ status: string }>(mode, "GET", `/v1/refunds/${encodeURIComponent(refundId)}`);
+    return { status: r.status };
+  },
+
   async createCheckout(mode: Mode, i: CheckoutInput): Promise<CheckoutCreated> {
     const r = await call<{ checkout_id: string; checkout_url: string }>(mode, "POST", "/v1/checkout-sessions", {
       pricing: { currency: "NGN", amount: i.amount, price_type: "fixed" },
@@ -154,15 +159,20 @@ interface MockCharge {
   amount: string;
   refunded: boolean;
 }
-type MockState = { checkouts: Map<string, MockCheckout>; charges: Map<string, MockCharge> };
+type MockState = { checkouts: Map<string, MockCheckout>; charges: Map<string, MockCharge>; refunds: Map<string, number> };
 
 function mockState(): MockState {
   const g = globalThis as unknown as { __mockpay?: MockState };
-  g.__mockpay ??= { checkouts: new Map(), charges: new Map() };
+  g.__mockpay ??= { checkouts: new Map(), charges: new Map(), refunds: new Map() };
   return g.__mockpay;
 }
 
 const mock = {
+  async getRefund(_mode: Mode, refundId: string): Promise<{ status: string }> {
+    const at = mockState().refunds.get(refundId);
+    if (at === undefined) throw new PaymentsError("Not found", "NOT_FOUND", 404);
+    return { status: Date.now() - at > Number(process.env.MOCK_REFUND_DELAY_MS ?? 4000) ? "success" : "processing" };
+  },
   async createCheckout(_mode: Mode, i: CheckoutInput): Promise<CheckoutCreated> {
     const id = "chk_mock_" + randomUUID().slice(0, 8);
     mockState().checkouts.set(id, { id, ref: i.ref, amount: i.amount, paid: false, chargeId: null, successUrl: i.successUrl });
@@ -190,7 +200,9 @@ const mock = {
     if (!c) throw new PaymentsError("Not found", "NOT_FOUND", 404);
     if (c.refunded) throw new PaymentsError("Already refunded", "CONFLICT", 409);
     c.refunded = true;
-    return { refundId: "ref_mock_" + randomUUID().slice(0, 8), status: "processing" };
+    const refundId = "ref_mock_" + randomUUID().slice(0, 8);
+    mockState().refunds.set(refundId, Date.now());
+    return { refundId, status: "processing" };
   },
   completeCheckout(id: string): MockCheckout | null {
     const c = mockState().checkouts.get(id);
@@ -205,6 +217,7 @@ const mock = {
 };
 
 export const payments = {
+  getRefund: (mode: Mode, id: string) => (config.mockProvider() ? mock : real).getRefund(mode, id),
   createCheckout: (mode: Mode, i: CheckoutInput) => (config.mockProvider() ? mock : real).createCheckout(mode, i),
   getCheckout: (mode: Mode, id: string) => (config.mockProvider() ? mock : real).getCheckout(mode, id),
   getCharge: (mode: Mode, id: string) => (config.mockProvider() ? mock : real).getCharge(mode, id),

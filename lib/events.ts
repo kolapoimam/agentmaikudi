@@ -83,6 +83,23 @@ export async function refreshPayment(payment: Payment): Promise<Payment> {
   return (await db().getPaymentByRef(payment.ref)) ?? payment;
 }
 
+const lastRefundCheck = new Map<string, number>();
+
+/** Ask the payments API whether a refund in progress has finished. Used when a webhook is late or missing. */
+export async function refreshRefund(payment: Payment): Promise<void> {
+  if (payment.status !== "refund_processing" || !payment.refund_id) return;
+  const now = Date.now();
+  if (now - (lastRefundCheck.get(payment.ref) ?? 0) < 5000) return;
+  lastRefundCheck.set(payment.ref, now);
+  try {
+    const r = await payments.getRefund(payment.mode, payment.refund_id);
+    if (r.status === "success") await markRefundDone(payment, "success");
+    else if (r.status === "failed") await markRefundDone(payment, "failed");
+  } catch (e) {
+    console.error("refreshRefund", payment.ref, e instanceof Error ? e.message : e);
+  }
+}
+
 /** Handle one verified webhook event. */
 export async function handleEvent(mode: Mode, type: string, data: Record<string, unknown>): Promise<void> {
   const store = db();

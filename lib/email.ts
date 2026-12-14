@@ -3,7 +3,7 @@ import { Resend } from "resend";
 import { config, type Mode } from "./config";
 import { firstName, naira } from "./format";
 
-export type EmailKind = "receipt" | "request_received" | "approved" | "rejected" | "refund_sent" | "refund_failed";
+export type EmailKind = "code" | "receipt" | "request_received" | "approved" | "rejected" | "refund_sent" | "refund_failed";
 
 interface EmailInput {
   kind: EmailKind;
@@ -16,6 +16,7 @@ interface EmailInput {
   caseUrl?: string;
   explanation?: string;
   reasons?: string[];
+  code?: string;
 }
 
 function esc(s: string): string {
@@ -26,15 +27,21 @@ function content(i: EmailInput): { subject: string; heading: string; lines: stri
   const amt = naira(i.amount);
   const hi = `Hi ${firstName(i.name)},`;
   switch (i.kind) {
-    case "receipt":
+    case "code":
       return {
-        subject: `Payment received, ${amt}`,
-        heading: "Payment received",
+        subject: `Your Mai Kudi code is ${i.code}`,
+        heading: "Confirm it’s you",
         lines: [
           hi,
-          `We received your payment of ${amt}.`,
-          `Your payment reference is ${i.paymentRef}. Keep it if you want to request a refund.`
-        ],
+          `Enter this code to confirm the refund request for payment ${i.paymentRef} came from you.`,
+          "It expires in 10 minutes. If you didn’t ask for a refund, you can ignore this email."
+        ]
+      };
+    case "receipt":
+      return {
+        subject: `Payment successful, ${amt}`,
+        heading: "Payment successful",
+        lines: [hi, `Thank you. Your payment of ${amt} went through.`, `Your payment reference is ${i.paymentRef}.`],
         cta: { label: "Request a refund", url: `${config.baseUrl()}/refund?ref=${encodeURIComponent(i.paymentRef)}` }
       };
     case "request_received":
@@ -97,6 +104,7 @@ function content(i: EmailInput): { subject: string; heading: string; lines: stri
 }
 
 const HEADER: Record<EmailKind, string> = {
+  code: "think",
   receipt: "coin",
   request_received: "think",
   approved: "phone",
@@ -106,7 +114,8 @@ const HEADER: Record<EmailKind, string> = {
 };
 
 const STATUS: Record<EmailKind, { label: string; bg: string; fg: string }> = {
-  receipt: { label: "PAYMENT RECEIVED", bg: "#3DDC6E", fg: "#121512" },
+  code: { label: "YOUR CODE", bg: "#D7EBDD", fg: "#0F3D2A" },
+  receipt: { label: "PAYMENT SUCCESSFUL", bg: "#3DDC6E", fg: "#121512" },
   request_received: { label: "REVIEWING", bg: "#D7EBDD", fg: "#0F3D2A" },
   approved: { label: "APPROVED", bg: "#3DDC6E", fg: "#121512" },
   rejected: { label: "NOT APPROVED", bg: "#F7E1DB", fg: "#A3311F" },
@@ -146,6 +155,10 @@ export function render(i: EmailInput): { subject: string; html: string; text: st
     )
     .join("");
 
+  const codeBox = i.code
+    ? `<tr><td style="padding:4px 32px 20px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#0F3D2A;border:2px solid #121512;border-radius:14px"><tr><td align="center" style="padding:22px 12px"><span style="font-family:'Courier New',monospace;font-size:40px;font-weight:700;letter-spacing:12px;color:#3DDC6E">${esc(i.code)}</span></td></tr></table></td></tr>`
+    : "";
+
   const cta = c.cta
     ? `<tr><td style="padding:8px 32px 4px"><a href="${esc(c.cta.url)}" style="display:inline-block;background:#3DDC6E;color:#121512;${font};font-size:16px;font-weight:700;text-decoration:none;padding:14px 26px;border:2px solid #121512;border-radius:999px">${esc(c.cta.label)}</a></td></tr>`
     : "";
@@ -161,6 +174,7 @@ ${test}
 <tr><td style="padding:22px 32px 0"><span style="display:inline-block;background:${status.bg};color:${status.fg};border-radius:999px;padding:6px 12px;${font};font-size:12px;font-weight:700;letter-spacing:1.5px">${status.label}</span></td></tr>
 <tr><td style="padding:14px 32px 0"><h1 style="margin:0;${font};font-size:26px;line-height:1.25;font-weight:700;color:#121512">${esc(c.heading)}</h1></td></tr>
 <tr><td style="padding:16px 32px 4px"><p style="margin:0 0 12px;${font};font-size:16px;line-height:1.6;color:#121512">${esc(greeting)}</p>${body}</td></tr>
+${codeBox}
 <tr><td style="padding:4px 32px 20px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#FFFFFF;border:2px solid #121512;border-radius:14px">${details}</table></td></tr>
 ${cta}
 <tr><td style="padding:0 0 28px"></td></tr>
@@ -180,6 +194,7 @@ ${cta}
     c.heading,
     "",
     ...c.lines,
+    i.code ? `\nYour code: ${i.code}\n` : "",
     "",
     ...rows.map(([k, v]) => `${k}: ${v}`),
     c.cta ? `\n${c.cta.label}: ${c.cta.url}` : "",

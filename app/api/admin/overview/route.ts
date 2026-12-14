@@ -21,7 +21,7 @@ export async function GET() {
       email: !config.mockEmail(),
       database: !!config.supabaseUrl()
     },
-    cases: cases.map((c) => ({ ...c, email: maskEmail(c.email) })),
+    cases: cases.map(({ otp_hash: _h, ...c }) => ({ ...c, email: maskEmail(c.email) })),
     payments: pays.map((p) => ({
       ref: p.ref,
       mode: p.mode,

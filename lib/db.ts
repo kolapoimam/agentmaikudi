@@ -4,6 +4,8 @@ import { config, type Mode } from "./config";
 
 export type PaymentStatus = "pending" | "paid" | "failed" | "refund_processing" | "refunded" | "refund_failed";
 export type CaseStatus =
+  | "verifying"
+  | "expired"
   | "received"
   | "working"
   | "rejected"
@@ -42,6 +44,11 @@ export interface RefundCase {
   decision: "approve" | "reject" | null;
   explanation: string | null;
   amount: number | null;
+  otp_hash?: string | null;
+  otp_expires_at?: string | null;
+  otp_attempts?: number;
+  otp_sent_at?: string | null;
+  verified_at?: string | null;
   created_at: string;
   updated_at: string;
 }

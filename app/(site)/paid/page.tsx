@@ -39,8 +39,8 @@ export default function PaidPage() {
     <div className="narrow stack" aria-live="polite">
       <div className="card stack">
         <div className="big-check"><Icon name="check" size={32} /></div>
-        <h1 style={{ fontSize: 34 }}>Thanks {data.name}, you paid {fmt(data.amount)}</h1>
-        <p className="lead">We emailed your receipt to {data.email}. Keep your reference to ask for a refund.</p>
+        <h1 style={{ fontSize: 34 }}>Payment successful</h1>
+        <p className="lead">Thank you, {data.name}. Your payment of {fmt(data.amount)} went through and your receipt is on its way to {data.email}.</p>
         <div className="ref-box">
           <div>
             <p className="small">Payment reference</p>

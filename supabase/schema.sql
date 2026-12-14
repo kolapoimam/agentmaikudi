@@ -39,6 +39,11 @@ create table if not exists cases (
   decision text,
   explanation text,
   amount numeric(14, 2),
+  otp_hash text,
+  otp_expires_at timestamptz,
+  otp_attempts int not null default 0,
+  otp_sent_at timestamptz,
+  verified_at timestamptz,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );

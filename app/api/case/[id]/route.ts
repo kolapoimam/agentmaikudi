@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { refreshRefund } from "@/lib/events";
 import { maskEmail } from "@/lib/format";
 import { fail, json } from "@/lib/http";
 
@@ -7,8 +8,15 @@ export const dynamic = "force-dynamic";
 export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> }) {
   const { id } = await ctx.params;
   const store = db();
-  const c = await store.getCase(id);
+  let c = await store.getCase(id);
   if (!c) return fail("Not found", 404);
+  if (c.status === "refund_processing") {
+    const p = await store.getPaymentByRef(c.payment_ref);
+    if (p) {
+      await refreshRefund(p);
+      c = (await store.getCase(id)) ?? c;
+    }
+  }
   const steps = await store.listSteps(c.id);
   return json({
     case: {

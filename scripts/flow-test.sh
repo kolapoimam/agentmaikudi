@@ -10,8 +10,13 @@ pay() { # name email amount -> ref
   curl -s -o /dev/null "$url"
   echo "$ref"
 }
-refund() { # email ref -> case id
-  curl -s -X POST $B/api/refund -H 'content-type: application/json' -d "{\"email\":\"$1\",\"payment_ref\":\"$2\",\"reason\":\"I changed my mind\"}" | j "['id']"
+LOG=${LOG:-/tmp/maikudi.log}
+refund() { # email ref -> case id, confirms the emailed code like a customer would
+  local id; id=$(curl -s -X POST $B/api/refund -H 'content-type: application/json' -d "{\"email\":\"$1\",\"payment_ref\":\"$2\",\"reason\":\"I changed my mind\"}" | j "['id']")
+  sleep 0.3
+  local code; code=$(grep -o "code is [0-9]\{6\}" "$LOG" | tail -1 | grep -o "[0-9]\{6\}")
+  curl -s -o /dev/null -X POST $B/api/refund/verify -H 'content-type: application/json' -d "{\"id\":\"$id\",\"code\":\"$code\"}"
+  echo "$id"
 }
 wait_final() {
   for i in $(seq 1 40); do
@@ -31,6 +36,9 @@ C3=$(refund someone.else@example.com $R2); echo "wrong email: $(wait_final $C3)"
 R3=$(pay "Amina" amina@example.com 15000)
 C4=$(refund amina@example.com $R3); echo "over cap: $(wait_final $C4)"
 C5=$(refund amina@example.com MK-ZZZZZZ); echo "unknown ref: $(wait_final $C5)"
+BAD=$(curl -s -X POST $B/api/refund -H 'content-type: application/json' -d '{"email":"amina@example.com","payment_ref":"'$R3'","reason":"test"}' | j "['id']")
+echo "wrong code: $(curl -s -X POST $B/api/refund/verify -H 'content-type: application/json' -d '{"id":"'$BAD'","code":"000000"}')"
+echo "case left waiting: $(curl -s $B/api/case/$BAD | j "['case']['status']")"
 echo "--- steps for happy path"
 curl -s $B/api/case/$C1 | python3 -c "import sys,json;d=json.load(sys.stdin);[print(' ',s['kind'],'|',s['title'],'|',(s['detail'] or '').replace(chr(10),' / ')) for s in d['steps']];print('  explanation:',d['case']['explanation'])"
 echo "--- steps for over cap"
